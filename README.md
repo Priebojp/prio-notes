@@ -7,10 +7,8 @@ on by itself through a runner on your own computer. Installable as a PWA.
 
 ## Layout
 
-A regular Laravel 13 app (Livewire 4 + Flux) in the repository root, plus:
-
-- `runner/` — `prio-runner.php`, runs on your PC and executes AI tasks with Claude Code
-- `deploy/` — the Forge deploy script
+A regular Laravel 13 app (Livewire 4 + Flux) in the repository root, plus `runner/` with
+`prio-runner.php`, which runs on your PC and executes AI tasks with Claude Code.
 
 ## Local development
 
@@ -116,17 +114,13 @@ and `MAIL_FROM_ADDRESS`.
 
 ## Deploying on Forge
 
-Site `notes.prieboj.sk` (Laravel, standard deployments), app in the repository root:
+Site `notes.prieboj.sk`, an ordinary Laravel site deployed by Forge's own deploy script:
 
 - **Web directory**: `/public`
 - **Composer credentials** (Settings → Composer): `composer.fluxui.dev`, your Flux account e-mail + license key
-- **Deploy script**:
-  ```bash
-  cd /home/forge/notes.prieboj.sk
-  git pull origin $FORGE_SITE_BRANCH
-  bash deploy/forge-deploy.sh
-  ```
-  (`deploy/forge-deploy.sh` installs, builds assets, migrates, caches, restarts queue + FPM)
+- **Deploy script**: Forge's default for a Laravel site. It has to build the assets
+  (`npm ci && npm run build`; `public/build` is not in git), run `artisan migrate --force` and
+  `artisan queue:restart`, so the queue worker picks up the new code.
 - **Environment** (Settings → Environment): production values, see `.env.example`;
   set `REGISTRATION_ENABLED=true` only until you have registered your account
   (`APP_URL=https://notes.prieboj.sk`, `APP_ENV=production`, `APP_DEBUG=false`, MySQL `DB_*`,
@@ -140,14 +134,22 @@ Site `notes.prieboj.sk` (Laravel, standard deployments), app in the repository r
 
 ### Moving a site that was deployed from `server/`
 
-The app used to live in `server/`. For a site set up that way, do this once, together with
-the first deploy of the new layout (the site is down between the deploy and step 1):
+The app used to live in `server/` and was deployed by a script in the repository
+(`deploy/forge-deploy.sh`, now removed). For a site set up that way, do this once:
 
-1. Site → Settings: web directory `/public` (and root directory `/` if it was `/server`).
-2. Queue worker: working directory `/home/forge/notes.prieboj.sk`, then restart it.
-3. Scheduler: `php8.4 /home/forge/notes.prieboj.sk/artisan schedule:run`.
+1. Site → Deployments: replace the deploy script with Forge's default (it must not call
+   `deploy/forge-deploy.sh` any more), see above for what it has to do.
+2. Site → Settings: web directory `/public` (and root directory `/` if it was `/server`).
+3. On the server, before the first deploy, carry over what git does not track:
+   ```bash
+   cd /home/forge/notes.prieboj.sk
+   [ -e .env ] || cp -L server/.env .env
+   mkdir -p storage/app && cp -an server/storage/app/. storage/app/
+   ```
+4. Deploy.
+5. Queue worker: working directory `/home/forge/notes.prieboj.sk`, then restart it.
+6. Scheduler: `php8.4 /home/forge/notes.prieboj.sk/artisan schedule:run`.
 
-The deploy script copies `server/.env` and `server/storage/app` to their new places by itself.
 When the site works, delete what is left of the old folder on the server: `rm -rf server`.
 
 ## Priority rules
