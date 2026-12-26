@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\MeetingController;
 use App\Http\Controllers\Api\NowController;
 use App\Http\Controllers\Api\ProjectController;
@@ -34,6 +35,9 @@ Route::name('api.')->group(function () {
         Route::post('runner/runs/{run}/heartbeat', [RunnerController::class, 'heartbeat'])->name('runner.heartbeat');
         Route::post('runner/runs/{run}/defer', [RunnerController::class, 'defer'])->name('runner.defer');
         Route::post('runner/runs/{run}/finish', [RunnerController::class, 'finish'])->name('runner.finish');
+
+        // Notes and documents prepared outside the app, as one bundle (see App\Import\BundleImporter)
+        Route::post('import', ImportController::class)->name('import');
 
         Route::get('meetings', [MeetingController::class, 'index'])->name('meetings.index');
         Route::get('meetings/{meeting}', [MeetingController::class, 'show'])->name('meetings.show');
