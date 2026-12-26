@@ -32,7 +32,7 @@ class UrgencyRanker
 
         return $user->tasks()
             ->open()
-            ->with('project.company')
+            ->with('project.company', 'latestRun')
             ->withTrackedTime()
             ->get()
             ->sortBy(function (Task $task) use ($today, $soon) {

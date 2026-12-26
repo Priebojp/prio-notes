@@ -21,7 +21,7 @@ class MeetingPipeline
         ])->dispatch();
     }
 
-    /** Redo only the AI minutes, e.g. after renaming speakers. */
+    /** Only the AI minutes: for pasted text, or again after renaming speakers. */
     public function summarize(Meeting $meeting): void
     {
         $meeting->forceFill(['status' => MeetingStatus::Summarizing, 'error' => null])->save();
@@ -32,6 +32,7 @@ class MeetingPipeline
     /** Continue from whatever step failed. */
     public function retry(Meeting $meeting): void
     {
-        $meeting->transcript === null ? $this->process($meeting) : $this->summarize($meeting);
+        // Pasted text has no recording to transcribe.
+        $meeting->transcript === null && blank($meeting->source_text) ? $this->process($meeting) : $this->summarize($meeting);
     }
 }

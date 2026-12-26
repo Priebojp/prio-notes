@@ -7,6 +7,8 @@ use App\Meetings\ClaudeSummarizer;
 use App\Meetings\Contracts\Summarizer;
 use App\Meetings\Contracts\Transcriber;
 use App\Meetings\ElevenLabsTranscriber;
+use App\Notes\ClaudeNoteProcessor;
+use App\Notes\Contracts\NoteProcessor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -26,12 +28,23 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         $this->app->bind(Summarizer::class, fn () => new ClaudeSummarizer(
-            filled($key = config('services.anthropic.key'))
-                ? new AnthropicClient(apiKey: $key, requestOptions: ['timeout' => 600])
-                : null,
+            $this->anthropicClient(),
             config('services.anthropic.model'),
             config('services.anthropic.effort'),
         ));
+
+        $this->app->bind(NoteProcessor::class, fn () => new ClaudeNoteProcessor(
+            $this->anthropicClient(),
+            config('services.anthropic.model'),
+            config('services.anthropic.effort'),
+        ));
+    }
+
+    private function anthropicClient(): ?AnthropicClient
+    {
+        return filled($key = config('services.anthropic.key'))
+            ? new AnthropicClient(apiKey: $key, requestOptions: ['timeout' => 600])
+            : null;
     }
 
     /**

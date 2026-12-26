@@ -21,7 +21,7 @@ class Board extends Component
     public function columns(): array
     {
         $tasks = Auth::user()->tasks()->open()
-            ->with('project.company')
+            ->with('project.company', 'latestRun')
             ->withTrackedTime()
             ->orderBy('position')
             ->orderBy('id')

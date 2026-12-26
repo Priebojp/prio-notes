@@ -2,15 +2,11 @@
 
 namespace App\Meetings;
 
-use Anthropic\Beta\Messages\BetaOutputConfig\Effort;
-use Anthropic\Beta\Messages\BetaTextBlock;
 use Anthropic\Client;
+use App\Ai\ClaudeJson;
 use App\Enums\Priority;
 use App\Meetings\Contracts\Summarizer;
 use App\Models\Meeting;
-use Carbon\CarbonImmutable;
-use RuntimeException;
-use Throwable;
 
 /**
  * Turns a meeting transcript into minutes and suggested tasks with Claude,
@@ -19,11 +15,12 @@ use Throwable;
 class ClaudeSummarizer implements Summarizer
 {
     private const SYSTEM_PROMPT = <<<'PROMPT'
-        You write meeting minutes for a busy professional who recorded a work meeting with the
-        participants' consent. The transcript comes from automatic speech recognition with speaker
-        diarization, so expect misheard words, missing punctuation, and speaker labels that may be
-        split or merged. Infer the intended meaning, but never invent facts that are not in the
-        transcript.
+        You write meeting minutes for a busy professional. The input is either a transcript from
+        automatic speech recognition with speaker diarization, or the notes / transcript that
+        Google Meet produced for the meeting and the user pasted in. Expect misheard words, missing
+        punctuation, speaker labels that may be split or merged, and machine-written notes that
+        can be wrong in details. Infer the intended meaning, but never invent facts that are not
+        in the input.
 
         Write every field in the language the meeting was held in (usually Slovak or Czech). Never
         translate into English.
@@ -46,73 +43,43 @@ class ClaudeSummarizer implements Summarizer
             just an idea. The user's priority 1 list has only three slots, so use 1 only when the
             meeting made the urgency explicit.
 
-        If the recording contains no real discussion, return empty lists and say so briefly in the
+        If the input contains no real discussion, return empty lists and say so briefly in the
         summary.
         PROMPT;
 
-    public function __construct(
-        private readonly ?Client $client,
-        private readonly string $model,
-        private readonly string $effort,
-    ) {}
+    private readonly ClaudeJson $claude;
+
+    public function __construct(?Client $client, string $model, string $effort)
+    {
+        $this->claude = new ClaudeJson($client, $model, $effort);
+    }
 
     public function summarize(Meeting $meeting): MeetingNotes
     {
-        if ($this->client === null) {
-            throw new MissingCredentials('Chýba ANTHROPIC_API_KEY v .env.');
-        }
-
-        $message = $this->client->beta->messages->create(
-            model: $this->model,
-            maxTokens: 16000,
-            system: self::SYSTEM_PROMPT,
-            messages: [['role' => 'user', 'content' => $this->prompt($meeting)]],
-            outputConfig: [
-                'effort' => Effort::from($this->effort),
-                'format' => ['type' => 'json_schema', 'schema' => self::schema()],
-            ],
-            // On a policy refusal, let the API retry on its default fallback model.
-            fallbacks: 'default',
-            betas: ['server-side-fallback-2026-07-01'],
-        );
-
-        if ($message->stopReason === 'refusal') {
-            throw new RuntimeException('Model odmietol spracovať prepis ('.($message->stopDetails->category ?? 'bez kategórie').').');
-        }
-        if ($message->stopReason === 'max_tokens') {
-            throw new RuntimeException('Odpoveď modelu bola príliš dlhá a skončila predčasne.');
-        }
-
-        foreach ($message->content as $block) {
-            if ($block instanceof BetaTextBlock) {
-                return self::notesFromArray(json_decode($block->text, true, flags: JSON_THROW_ON_ERROR));
-            }
-        }
-
-        throw new RuntimeException('Model nevrátil žiadny text.');
+        return self::notesFromArray($this->claude->ask(self::SYSTEM_PROMPT, $this->prompt($meeting), self::schema()));
     }
 
     public function prompt(Meeting $meeting): string
     {
         $project = $meeting->project ? $meeting->project->company->name.' · '.$meeting->project->name : '—';
-        $speakers = implode(', ', array_values($meeting->speakers ?? []));
+        $header = <<<TEXT
+            Meeting: {$meeting->title}
+            Date: {$meeting->held_at->format('Y-m-d')} ({$meeting->held_at->locale('en')->dayName})
+            Project: {$project}
+            Language: {$this->languageName($meeting->language)}
+            TEXT;
 
+        if (empty($meeting->transcript)) {
+            return $header."\n\n<pasted_notes>\n".trim((string) $meeting->source_text)."\n</pasted_notes>";
+        }
+
+        $speakers = implode(', ', array_values($meeting->speakers ?? []));
         $lines = array_map(
             fn (TranscriptSegment $s) => "[{$s->timestamp()}] {$meeting->speakerName($s->speaker)}: {$s->text}",
             $meeting->segments(),
         );
 
-        return <<<TEXT
-            Meeting: {$meeting->title}
-            Date: {$meeting->held_at->format('Y-m-d')} ({$meeting->held_at->locale('en')->dayName})
-            Project: {$project}
-            Language: {$this->languageName($meeting->language)}
-            Speakers: {$speakers}
-
-            <transcript>
-            {$this->joinLines($lines)}
-            </transcript>
-            TEXT;
+        return $header."\nSpeakers: {$speakers}\n\n<transcript>\n".implode("\n", $lines)."\n</transcript>";
     }
 
     /** @return array<string, mixed> */
@@ -163,23 +130,10 @@ class ClaudeSummarizer implements Summarizer
                 title: trim((string) $item['title']),
                 notes: filled($item['notes'] ?? null) ? trim((string) $item['notes']) : null,
                 owner: filled($item['owner'] ?? null) ? trim((string) $item['owner']) : null,
-                dueDate: self::validDate($item['due_date'] ?? null),
+                dueDate: ClaudeJson::validDate($item['due_date'] ?? null),
                 priority: Priority::tryFrom((int) ($item['priority'] ?? 3)) ?? Priority::P3,
             ), array_filter((array) ($data['action_items'] ?? []), fn ($item) => is_array($item) && filled($item['title'] ?? null)))),
         );
-    }
-
-    private static function validDate(mixed $value): ?string
-    {
-        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
-            return null;
-        }
-
-        try {
-            return CarbonImmutable::createFromFormat('!Y-m-d', $value)?->toDateString();
-        } catch (Throwable) {
-            return null;
-        }
     }
 
     private function languageName(?string $code): string
@@ -187,13 +141,7 @@ class ClaudeSummarizer implements Summarizer
         return match ($code) {
             'sk', 'slk' => 'Slovak',
             'cs', 'ces' => 'Czech',
-            default => 'detect from the transcript',
+            default => 'detect from the text',
         };
-    }
-
-    /** @param  list<string>  $lines */
-    private function joinLines(array $lines): string
-    {
-        return implode("\n", $lines);
     }
 }

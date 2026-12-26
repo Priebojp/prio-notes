@@ -37,7 +37,7 @@
 
     @if ($status->isProcessing())
         <flux:callout icon="arrow-path" color="amber" heading="{{ $status->label() }}…">
-            Pri hodinovej porade to trvá pár minút. Stránka sa obnoví sama, môžeš zatiaľ robiť niečo iné.
+            Trvá to chvíľu. Stránka sa obnoví sama, môžeš zatiaľ robiť niečo iné.
         </flux:callout>
     @elseif ($status === \App\Enums\MeetingStatus::Failed)
         <flux:callout icon="exclamation-triangle" color="red" heading="Spracovanie zlyhalo">
@@ -48,12 +48,12 @@
         </flux:callout>
     @endif
 
-    @if ($meeting->processed_at || $meeting->transcript)
+    @if ($meeting->processed_at || $meeting->transcript || $meeting->source_text)
         <flux:tab.group>
             <flux:tabs>
                 <flux:tab name="minutes" icon="document-text">Zápis</flux:tab>
                 <flux:tab name="tasks" icon="check-circle">Úlohy @if ($pending->count()) <flux:badge size="sm" color="sky" class="ms-1">{{ $pending->count() }}</flux:badge> @endif</flux:tab>
-                <flux:tab name="transcript" icon="chat-bubble-left-right">Prepis</flux:tab>
+                <flux:tab name="transcript" icon="chat-bubble-left-right">{{ $meeting->transcript ? 'Prepis' : 'Podklad' }}</flux:tab>
             </flux:tabs>
 
             <flux:tab.panel name="minutes" class="space-y-6">
@@ -147,6 +147,11 @@
                         </div>
                         <flux:button type="submit" size="sm" icon="sparkles">Uložiť mená a pripraviť zápis znova</flux:button>
                     </form>
+                @endif
+
+                @if (empty($meeting->transcript) && $meeting->source_text)
+                    <flux:text class="text-sm">Text vložený z Google Meet, z ktorého vznikol zápis.</flux:text>
+                    <div class="whitespace-pre-wrap text-sm">{{ $meeting->source_text }}</div>
                 @endif
 
                 <div class="space-y-3 text-sm">

@@ -29,12 +29,13 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $duration_seconds
  * @property list<array{speaker: string, start: float, end: float, text: string}>|null $transcript
  * @property array<string, string>|null $speakers
+ * @property string|null $source_text notes or transcript pasted from Google Meet
  * @property string|null $summary
  * @property list<string>|null $decisions
  * @property list<string>|null $open_questions
  * @property CarbonInterface|null $processed_at
  */
-#[Fillable(['project_id', 'title', 'held_at', 'language'])]
+#[Fillable(['project_id', 'title', 'held_at', 'language', 'source_text'])]
 class Meeting extends Model
 {
     /** @use HasFactory<MeetingFactory> */

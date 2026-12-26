@@ -10,6 +10,7 @@ use App\Meetings\ActionItemDraft;
 use App\Meetings\Contracts\Summarizer;
 use App\Meetings\Contracts\Transcriber;
 use App\Meetings\MeetingNotes;
+use App\Meetings\MeetingRecorder;
 use App\Meetings\MissingCredentials;
 use App\Meetings\Transcript;
 use App\Meetings\TranscriptSegment;
@@ -53,14 +54,15 @@ beforeEach(function () {
 
 function recordMeeting(array $overrides = []): Meeting
 {
-    Livewire::test(Create::class)
-        ->set('audio', UploadedFile::fake()->create('porada.webm', 200, 'audio/webm'))
-        ->set('consent', true)
-        ->set($overrides)
-        ->call('save')
-        ->assertHasNoErrors();
-
-    return Meeting::latest('id')->firstOrFail();
+    // Recordings still arrive through the API; the web form takes pasted text.
+    return app(MeetingRecorder::class)->store(
+        test()->user,
+        UploadedFile::fake()->create('porada.webm', 200, 'audio/webm'),
+        now(),
+        $overrides['title'] ?? null,
+        $overrides['projectId'] ?? null,
+        'sk',
+    )->fresh();
 }
 
 it('stores the recording and runs transcription and minutes', function () {
@@ -80,16 +82,27 @@ it('keeps a title the user typed', function () {
     expect(recordMeeting(['title' => 'Týždenný sync'])->title)->toBe('Týždenný sync');
 });
 
-it('requires consent and a recording', function () {
-    Livewire::test(Create::class)->call('save')->assertHasErrors(['audio', 'consent']);
+it('turns text pasted from Google Meet into minutes and suggestions', function () {
+    Livewire::test(Create::class)
+        ->set('text', "Zhrnutie\nPeter a Jano prebrali ponuku pre klienta. Jano ju pošle do piatku.")
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $meeting = Meeting::latest('id')->firstOrFail();
+
+    expect($meeting->status)->toBe(MeetingStatus::Ready)
+        ->and($meeting->title)->toBe('Ponuka pre klienta')
+        ->and($meeting->source_text)->toContain('Jano ju pošle do piatku.')
+        ->and($meeting->transcript)->toBeNull()
+        ->and($meeting->audio_path)->toBeNull()
+        ->and($meeting->actionItems()->count())->toBe(2);
+
+    $this->get(route('meetings.show', $meeting))->assertOk()->assertSee('Podklad')->assertSee('Jano ju pošle do piatku.');
 });
 
-it('rejects files that are not audio', function () {
-    Livewire::test(Create::class)
-        ->set('audio', UploadedFile::fake()->create('tabulka.pdf', 10, 'application/pdf'))
-        ->set('consent', true)
-        ->call('save')
-        ->assertHasErrors('audio');
+it('needs some text to make minutes from', function () {
+    Livewire::test(Create::class)->call('save')->assertHasErrors('text');
+    Livewire::test(Create::class)->set('text', 'krátke')->call('save')->assertHasErrors('text');
 });
 
 it('marks the meeting failed and can retry from the failed step', function () {

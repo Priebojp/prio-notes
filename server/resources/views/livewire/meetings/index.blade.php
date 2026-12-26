@@ -2,9 +2,9 @@
     <div class="flex items-end justify-between gap-4">
         <div>
             <flux:heading size="xl">Porady</flux:heading>
-            <flux:text class="mt-1">Nahrávka → prepis → zápis a návrhy úloh.</flux:text>
+            <flux:text class="mt-1">Text z Google Meet → zápis a návrhy úloh.</flux:text>
         </div>
-        <flux:button icon="microphone" variant="primary" :href="route('meetings.create')" wire:navigate>Nová porada</flux:button>
+        <flux:button icon="plus" variant="primary" :href="route('meetings.create')" wire:navigate>Nová porada</flux:button>
     </div>
 
     <div class="flex flex-col gap-2">
@@ -27,8 +27,8 @@
                 </flux:badge>
             </a>
         @empty
-            <flux:callout icon="microphone" heading="Zatiaľ žiadne porady">
-                Nahraj poradu priamo v prehliadači alebo nahraj súbor z telefónu. Účastníci musia o nahrávaní vedieť.
+            <flux:callout icon="chat-bubble-left-right" heading="Zatiaľ žiadne porady">
+                Po porade v Google Meet sem vlož jeho poznámky alebo prepis a dostaneš zápis s návrhmi úloh.
             </flux:callout>
         @endforelse
     </div>

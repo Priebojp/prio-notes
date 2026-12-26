@@ -10,7 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['company_id', 'name', 'archived_at'])]
+/**
+ * @property int $id
+ * @property string $name
+ * @property string|null $repo_path folder of the git repository on the runner's machine
+ */
+#[Fillable(['company_id', 'name', 'repo_path', 'archived_at'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -39,6 +44,11 @@ class Project extends Model
     public function tasks(): HasMany
     {
         return $this->hasMany(Task::class);
+    }
+
+    public function hasRepo(): bool
+    {
+        return filled($this->repo_path);
     }
 
     /** @param  Builder<self>  $query */

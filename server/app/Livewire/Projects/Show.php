@@ -20,19 +20,23 @@ class Show extends Component
 
     public string $name = '';
 
+    /** Folder of the git repository on the PC where the runner works. */
+    public string $repoPath = '';
+
     public function mount(Project $project): void
     {
         abort_unless($project->user_id === Auth::id(), 404);
 
         $this->project = $project;
         $this->name = $project->name;
+        $this->repoPath = (string) $project->repo_path;
     }
 
     /** @return Collection<int, Task> */
     #[Computed]
     public function openTasks(): Collection
     {
-        return $this->project->tasks()->open()->with('project.company')->withTrackedTime()
+        return $this->project->tasks()->open()->with('project.company', 'latestRun')->withTrackedTime()
             ->orderBy('priority')->orderBy('position')->get();
     }
 
@@ -40,14 +44,18 @@ class Show extends Component
     #[Computed]
     public function doneTasks(): Collection
     {
-        return $this->project->tasks()->done()->with('project.company')->withTrackedTime()
+        return $this->project->tasks()->done()->with('project.company', 'latestRun')->withTrackedTime()
             ->latest('completed_at')->limit(20)->get();
     }
 
     public function rename(): void
     {
-        $this->validate(['name' => ['required', 'string', 'max:255']]);
-        $this->project->update(['name' => $this->name]);
+        $this->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'repoPath' => ['nullable', 'string', 'max:255', 'starts_with:/'],
+        ], ['repoPath.starts_with' => 'Zadaj celú cestu od koreňa, napríklad /home/peter/PhpstormProjects/bikeUp.']);
+
+        $this->project->update(['name' => $this->name, 'repo_path' => trim($this->repoPath) ?: null]);
 
         Flux::modal('project-settings')->close();
     }

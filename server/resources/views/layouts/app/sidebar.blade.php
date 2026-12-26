@@ -17,7 +17,14 @@
                 <flux:sidebar.item icon="queue-list" :href="route('board')" :current="request()->routeIs('board')" wire:navigate>
                     Priority
                 </flux:sidebar.item>
-                <flux:sidebar.item icon="microphone" :href="route('meetings.index')" :current="request()->routeIs('meetings.*')" wire:navigate>
+                <flux:sidebar.item icon="pencil-square" :href="route('notes.index')" :current="request()->routeIs('notes.*')" wire:navigate>
+                    Poznámky
+                </flux:sidebar.item>
+                <flux:sidebar.item icon="sparkles" :href="route('runs.index')" :current="request()->routeIs('runs.*')" wire:navigate
+                    :badge="app(\App\Runs\RunQueue::class)->attentionCount(auth()->user()) ?: null" badge:color="sky">
+                    AI úlohy
+                </flux:sidebar.item>
+                <flux:sidebar.item icon="chat-bubble-left-right" :href="route('meetings.index')" :current="request()->routeIs('meetings.*')" wire:navigate>
                     Porady
                 </flux:sidebar.item>
                 <flux:sidebar.item icon="clock" :href="route('time')" :current="request()->routeIs('time')" wire:navigate>

@@ -2,11 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Enums\Assignee;
 use App\Enums\Priority;
 use App\Livewire\Concerns\InteractsWithTasks;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskRun;
 use App\Models\TimeEntry;
+use App\Runs\RunQueue;
 use App\Services\TimeTracker;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -38,6 +41,9 @@ class TaskEditor extends Component
 
     public int $priority = 3;
 
+    /** 'me' or 'ai' (Claude Code through the runner) */
+    public string $assignee = 'me';
+
     public ?int $estimateMinutes = null;
 
     public ?int $logMinutes = null;
@@ -50,9 +56,9 @@ class TaskEditor extends Component
     public function open(?int $id = null, ?int $projectId = null): void
     {
         $this->resetValidation();
-        $this->reset('taskId', 'title', 'notes', 'projectId', 'dueDate', 'priority', 'estimateMinutes', 'logMinutes', 'logNote');
+        $this->reset('taskId', 'title', 'notes', 'projectId', 'dueDate', 'priority', 'assignee', 'estimateMinutes', 'logMinutes', 'logNote');
         $this->logDate = today()->toDateString();
-        unset($this->timeEntries, $this->trackedSeconds);
+        unset($this->timeEntries, $this->trackedSeconds, $this->latestRun);
 
         if ($id !== null) {
             $task = $this->findTask($id);
@@ -62,6 +68,7 @@ class TaskEditor extends Component
             $this->projectId = $task->project_id;
             $this->dueDate = $task->due_date?->toDateString();
             $this->priority = $task->priority->value;
+            $this->assignee = $task->assignee->value;
             $this->estimateMinutes = $task->estimate_minutes;
         } else {
             $this->projectId = $projectId;
@@ -78,6 +85,7 @@ class TaskEditor extends Component
             'projectId' => ['nullable', Rule::exists('projects', 'id')->where('user_id', Auth::id())],
             'dueDate' => ['nullable', 'date'],
             'priority' => ['required', Rule::enum(Priority::class)],
+            'assignee' => ['required', Rule::enum(Assignee::class)],
             'estimateMinutes' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ]);
 
@@ -85,6 +93,7 @@ class TaskEditor extends Component
             'title' => $data['title'],
             'notes' => $data['notes'] ?: null,
             'project_id' => $data['projectId'],
+            'assignee' => $data['assignee'],
             'due_date' => $data['dueDate'],
             'estimate_minutes' => $data['estimateMinutes'],
         ];
@@ -92,6 +101,11 @@ class TaskEditor extends Component
         if ($this->taskId) {
             $task = $this->findTask($this->taskId);
             $task->update($attributes);
+
+            if (! $task->isForAi()) {
+                // Taken back from the AI: nothing queued should start any more.
+                app(RunQueue::class)->withdraw($task);
+            }
         } else {
             $task = $this->board()->createInBacklog(Auth::user(), $attributes);
         }
@@ -139,6 +153,13 @@ class TaskEditor extends Component
         $this->findTask($this->taskId)->timeEntries()->findOrFail($id)->delete();
         $this->dispatch('tasks-changed');
         $this->dispatch('timer-changed');
+    }
+
+    /** Latest Claude Code run of the task, shown as a status line. */
+    #[Computed]
+    public function latestRun(): ?TaskRun
+    {
+        return $this->taskId === null ? null : $this->findTask($this->taskId)->latestRun;
     }
 
     /** @return EloquentCollection<int, TimeEntry> */

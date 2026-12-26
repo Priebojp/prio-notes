@@ -9,6 +9,9 @@
                 @if ($project->archived_at)
                     <flux:badge size="sm">archív</flux:badge>
                 @endif
+                @if ($project->hasRepo())
+                    <flux:badge size="sm" color="violet" icon="sparkles">AI</flux:badge>
+                @endif
             </flux:heading>
         </div>
         <div class="flex gap-2">
@@ -40,6 +43,8 @@
         <form wire:submit="rename" class="space-y-5">
             <flux:heading size="lg">Projekt</flux:heading>
             <flux:input wire:model="name" label="Názov" required />
+            <flux:input wire:model="repoPath" label="Priečinok repozitára na tvojom PC" placeholder="/home/peter/PhpstormProjects/bikeUp"
+                description:trailing="Tu runner púšťa Claude Code na úlohy pre AI. Bez neho sa úlohy tohto projektu nespustia." />
             <div class="flex gap-2">
                 <flux:button type="button" variant="ghost" wire:click="toggleArchive">
                     {{ $project->archived_at ? 'Obnoviť z archívu' : 'Archivovať' }}

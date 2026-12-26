@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\MeetingController;
 use App\Http\Controllers\Api\NowController;
 use App\Http\Controllers\Api\ProjectController;
+use App\Http\Controllers\Api\RunnerController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\TimerController;
 use App\Http\Controllers\Api\TokenController;
@@ -26,6 +27,12 @@ Route::name('api.')->group(function () {
         Route::get('timer', [TimerController::class, 'show'])->name('timer.show');
         Route::post('tasks/{task}/timer', [TimerController::class, 'start'])->name('timer.start');
         Route::delete('timer', [TimerController::class, 'stop'])->name('timer.stop');
+
+        // The runner on the user's PC (runner/prio-runner.php)
+        Route::post('runner/claim', [RunnerController::class, 'claim'])->name('runner.claim');
+        Route::post('runner/runs/{run}/heartbeat', [RunnerController::class, 'heartbeat'])->name('runner.heartbeat');
+        Route::post('runner/runs/{run}/defer', [RunnerController::class, 'defer'])->name('runner.defer');
+        Route::post('runner/runs/{run}/finish', [RunnerController::class, 'finish'])->name('runner.finish');
 
         Route::get('meetings', [MeetingController::class, 'index'])->name('meetings.index');
         Route::post('meetings', [MeetingController::class, 'store'])->name('meetings.store');

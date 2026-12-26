@@ -11,10 +11,21 @@
     };
     $isRunning = $running?->task_id === $task->id;
     $tracked = (int) ($task->tracked_seconds ?? 0);
+    $run = $task->isForAi() ? $task->latestRun : null;
+    [$aiLabel, $aiColor] = match (true) {
+        ! $task->isForAi() => [null, null],
+        $run === null => ['', 'violet'],
+        $run->status === \App\Enums\RunStatus::Queued => ['vo fronte', 'violet'],
+        $run->status === \App\Enums\RunStatus::Running => ['beží', 'amber'],
+        $run->status === \App\Enums\RunStatus::NeedsInput => ['otázka', 'sky'],
+        $run->status === \App\Enums\RunStatus::Failed => ['chyba', 'red'],
+        $run->reviewed_at === null => ['na kontrolu', 'green'],
+        default => ['hotovo', 'zinc'],
+    };
 @endphp
 
 <div {{ $attributes->class([
-    'group flex items-center gap-3 rounded-lg border bg-white px-3 py-2 dark:bg-zinc-900',
+    'group @container flex items-center gap-3 rounded-lg border bg-white px-3 py-2 dark:bg-zinc-900',
     'border-zinc-200 dark:border-zinc-700' => ! $isRunning,
     'border-emerald-500 dark:border-emerald-500' => $isRunning,
 ]) }}>
@@ -37,6 +48,12 @@
     <div class="flex shrink-0 items-center gap-1.5">
         @if ($tracked > 0 && ! $isRunning)
             <span class="hidden text-xs tabular-nums text-zinc-500 sm:inline">{{ \App\Support\Duration::human($tracked) }}</span>
+        @endif
+        @if ($aiLabel !== null)
+            {{-- In narrow rows (the board) only "AI" in the state's colour; the state itself in wider ones. --}}
+            <a href="{{ route('runs.index') }}" wire:navigate class="flex" title="Úloha pre AI{{ $aiLabel ? ': '.$aiLabel : '' }}">
+                <flux:badge size="sm" :color="$aiColor" icon="sparkles">AI<span class="hidden @md:inline">{{ $aiLabel ? ' · '.$aiLabel : '' }}</span></flux:badge>
+            </a>
         @endif
         @if ($due)
             <flux:badge size="sm" :color="$dueColor" icon="calendar">

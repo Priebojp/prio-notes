@@ -24,9 +24,27 @@
                 <flux:date-picker wire:model="dueDate" label="Termín" locale="sk-SK" start-day="1" clearable with-today />
             </div>
 
-            <flux:input type="number" wire:model="estimateMinutes" label="Odhad (minúty)" min="1" />
+            <div class="grid grid-cols-2 gap-4">
+                <flux:select wire:model.live="assignee" label="Kto to spraví">
+                    <flux:select.option value="me">Ja</flux:select.option>
+                    <flux:select.option value="ai">AI (Claude Code)</flux:select.option>
+                </flux:select>
 
-            <flux:textarea wire:model="notes" label="Poznámky" rows="5" />
+                <flux:input type="number" wire:model="estimateMinutes" label="Odhad (minúty)" min="1" />
+            </div>
+
+            @if ($assignee === 'ai')
+                <flux:text class="text-sm">
+                    @if ($run = $this->latestRun)
+                        Posledný beh: <flux:link :href="route('runs.index')" wire:navigate>{{ $run->status->label() }}</flux:link>
+                        @if ($run->finished_at) ({{ $run->finished_at->translatedFormat('j. n. H:i') }}) @endif
+                    @else
+                        Úlohu si vezme runner na tvojom PC. Projekt musí mať nastavený priečinok repozitára a poznámky by mali stačiť ako zadanie.
+                    @endif
+                </flux:text>
+            @endif
+
+            <flux:textarea wire:model="notes" label="Poznámky" rows="5" description:trailing="Pri úlohe pre AI je toto zadanie, ktoré dostane Claude Code." />
 
             <div class="flex gap-2">
                 @if ($taskId)

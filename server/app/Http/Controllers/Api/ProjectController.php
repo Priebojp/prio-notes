@@ -14,7 +14,7 @@ class ProjectController extends Controller
         return response()->json([
             'data' => $request->user()->projects()->active()->with('company')->get()
                 ->sortBy(fn (Project $p) => $p->company->name.' '.$p->name)
-                ->map(fn (Project $p) => ['id' => $p->id, 'name' => $p->name, 'company' => $p->company->name])
+                ->map(fn (Project $p) => ['id' => $p->id, 'name' => $p->name, 'company' => $p->company->name, 'repo_path' => $p->repo_path])
                 ->values(),
         ]);
     }

@@ -1,14 +1,16 @@
 # Prio Notes
 
-Personal task & meeting notes app: tasks per company/project, priority columns
-with limited capacity (P1 max 3, P2 max 7), deadlines, and — later — meeting
-recordings turned into minutes and tasks, daily e-mail digest, time tracking
-and an Android app with a home-screen widget.
+Personal task & notes app: tasks per company/project, priority columns with
+limited capacity (P1 max 3, P2 max 7), deadlines, time tracking, a daily e-mail
+digest, free-form notes that turn into tasks, and tasks that Claude Code works
+on by itself through a runner on your own computer. Installable as a PWA.
 
 ## Layout
 
-- `server/` — Laravel 13 + Livewire 4 + Flux (web UI for PC, later the API for mobile)
-- `mobile/` — NativePHP Android app talking to the server API (see `mobile/README.md`)
+- `server/` — Laravel 13 + Livewire 4 + Flux (web UI, PWA, API)
+- `runner/` — `prio-runner.php`, runs on your PC and executes AI tasks with Claude Code
+- `mobile/` — NativePHP Android app talking to the server API (see `mobile/README.md`);
+  superseded by the PWA
 
 ## Local development
 
@@ -26,15 +28,85 @@ Composer credentials before the first deploy).
 
 Tests: `./vendor/bin/pest` · static analysis: `./vendor/bin/phpstan analyse`
 
+## Notes
+
+`/notes`: write straight into the app. A note is stamped with the date and time it was
+started, saves itself while you type and may mix several projects (a line such as `bikeup:`
+applies to what follows; otherwise the project is inferred). "Spracovať na úlohy" queues
+`ProcessNote` → `App\Notes\ClaudeNoteProcessor` (Claude API, structured output), which proposes
+tasks with a project, a priority and **who does it**: `me` or `ai`. Nothing becomes a task
+until you accept it; processing again keeps what you already accepted or dismissed.
+A note marked *Súkromná* is never sent to the AI (passwords, keys).
+
+Needs `ANTHROPIC_API_KEY` in `.env` and a running queue worker.
+
+## AI tasks and the runner
+
+A task has an assignee: you or the AI (task editor → "Kto to spraví"). Open AI tasks whose
+project has a repository folder (Project → settings → "Priečinok repozitára na tvojom PC")
+are picked up by the runner, one at a time, in priority order.
+
+```bash
+php runner/prio-runner.php setup   # once: app address + token (Settings → Runner)
+php runner/prio-runner.php check   # token, claude, repository folders
+php runner/prio-runner.php         # waits for tasks; `once` does a single one
+```
+
+For each task the runner (`runner/prio-runner.php`, no dependencies besides PHP + curl + git):
+
+1. skips it for 10 minutes if the repository has uncommitted changes,
+2. creates or reuses the branch `ai/task-<id>-<slug>` from the branch you are on,
+3. runs `claude -p` there with the assignment (`App\Runs\RunPrompt`) under your Claude Code
+   login (the subscription; `ANTHROPIC_API_KEY` is removed from its environment),
+4. commits whatever was left uncommitted, switches the repository back to your branch,
+5. sends the report to the app: what was done and why, changed files, what was verified,
+   what is left for you, whether it is ready to deploy and what deploying needs.
+
+Results are on `/ai`: accept ("Úloha je hotová"), keep the task open, or write an answer /
+correction and run it again (it continues on the same branch, and in the same Claude session
+when it had stopped to ask you something).
+
+Safety, all enforced on your machine rather than by the server: the runner only works in
+folders under `allowed_roots`, never pushes or merges, and tells Claude Code not to deploy or
+touch remote systems. The permission mode is `auto` by default (`~/.config/prio-runner/config.json`,
+together with `model`, `timeout_minutes`, `poll_seconds`); do not set `bypassPermissions`.
+Anyone who can create AI tasks in your account can make Claude Code act in your repositories,
+so keep two-factor login on.
+
+To keep it running in the background, a systemd user unit works well
+(`~/.config/systemd/user/prio-runner.service`, then `systemctl --user enable --now prio-runner`):
+
+```ini
+[Unit]
+Description=Prio Notes runner
+
+[Service]
+ExecStart=/usr/bin/php %h/PhpstormProjects/prio-notes/runner/prio-runner.php
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+```
+
 ## Meetings
 
-Recording (browser `MediaRecorder` or uploaded file) → `TranscribeMeeting` job (ElevenLabs
-Scribe with diarization) → `SummarizeMeeting` job (Claude via the official PHP SDK, structured
-output: minutes, decisions, open questions, suggested tasks). Suggestions become tasks only
-after the user accepts them, through the same priority rules as everything else.
-Recordings are deleted after `MEETINGS_AUDIO_RETENTION_DAYS` (`meetings:prune-audio`, daily).
+Paste the notes or transcript that Google Meet wrote for the meeting → `SummarizeMeeting` job
+(Claude via the official PHP SDK, structured output: minutes, decisions, open questions,
+suggested tasks). Suggestions become tasks only after the user accepts them, through the same
+priority rules as everything else.
 
-Needs `ELEVENLABS_API_KEY` and `ANTHROPIC_API_KEY` in `.env`, a running queue worker and the scheduler.
+Recording in the browser was removed from the web UI. The old pipeline (upload through
+`POST /api/meetings` → `TranscribeMeeting` with ElevenLabs Scribe) is still in the code for the
+phone app and needs `ELEVENLABS_API_KEY`; recordings are deleted after
+`MEETINGS_AUDIO_RETENTION_DAYS` (`meetings:prune-audio`, daily).
+
+## Install as an app (PWA)
+
+The site has a web manifest and a small service worker (`public/sw.js`, offline page only;
+nothing private is cached). In Chrome on Android: menu → "Pridať na plochu" / "Inštalovať
+aplikáciu"; on desktop the install icon in the address bar. The installed app has shortcuts
+for a new note and the AI tasks.
 
 ## Daily e-mail
 
@@ -88,3 +160,6 @@ All priority changes go through `App\Services\PriorityBoard`:
 4. ✅ Daily e-mail digest (per-user time, weekends optional; `digest:send` runs every minute, sends once a day)
 5. ✅ NativePHP Android app (urgent list, timer, quick add, meeting recording)
 6. ✅ Android home-screen widget (local NativePHP plugin `mobile/packages/prio-widget`)
+7. ✅ Notes written in the app → suggested tasks, marked for me or for the AI
+8. ✅ AI tasks: local runner + Claude Code, results and re-runs on `/ai`
+9. ✅ Meetings from pasted Google Meet text; PWA instead of the phone app

@@ -3,8 +3,10 @@
 use App\Http\Controllers\MeetingAudioController;
 use App\Livewire\Board;
 use App\Livewire\Meetings;
+use App\Livewire\Notes;
 use App\Livewire\Now;
 use App\Livewire\Projects;
+use App\Livewire\Runs;
 use App\Livewire\TimeReport;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +16,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('dashboard', Now::class)->name('dashboard');
     Route::livewire('priority', Board::class)->name('board');
     Route::livewire('time', TimeReport::class)->name('time');
+    Route::livewire('notes', Notes\Index::class)->name('notes.index');
+    Route::livewire('notes/{note}', Notes\Show::class)->name('notes.show');
+    Route::livewire('ai', Runs\Index::class)->name('runs.index');
     Route::livewire('meetings', Meetings\Index::class)->name('meetings.index');
     Route::livewire('meetings/new', Meetings\Create::class)->name('meetings.create');
     Route::livewire('meetings/{meeting}', Meetings\Show::class)->name('meetings.show');
