@@ -7,15 +7,14 @@ on by itself through a runner on your own computer. Installable as a PWA.
 
 ## Layout
 
-- `server/` — Laravel 13 + Livewire 4 + Flux (web UI, PWA, API)
+A regular Laravel 13 app (Livewire 4 + Flux) in the repository root, plus:
+
 - `runner/` — `prio-runner.php`, runs on your PC and executes AI tasks with Claude Code
-- `mobile/` — NativePHP Android app talking to the server API (see `mobile/README.md`);
-  superseded by the PWA
+- `deploy/` — the Forge deploy script
 
 ## Local development
 
 ```bash
-cd server
 composer install && npm install
 cp .env.example .env && php artisan key:generate
 php artisan migrate --seed   # demo user: test@example.com / password
@@ -96,10 +95,9 @@ Paste the notes or transcript that Google Meet wrote for the meeting → `Summar
 suggested tasks). Suggestions become tasks only after the user accepts them, through the same
 priority rules as everything else.
 
-Recording in the browser was removed from the web UI. The old pipeline (upload through
-`POST /api/meetings` → `TranscribeMeeting` with ElevenLabs Scribe) is still in the code for the
-phone app and needs `ELEVENLABS_API_KEY`; recordings are deleted after
-`MEETINGS_AUDIO_RETENTION_DAYS` (`meetings:prune-audio`, daily).
+Recording and transcription were removed. Meetings recorded earlier keep their transcript and
+minutes; their audio files are deleted after `MEETINGS_AUDIO_RETENTION_DAYS`
+(`meetings:prune-audio`, daily).
 
 ## Install as an app (PWA)
 
@@ -118,9 +116,9 @@ and `MAIL_FROM_ADDRESS`.
 
 ## Deploying on Forge
 
-Site `notes.prieboj.sk` (Laravel, standard deployments). The app lives in `server/`:
+Site `notes.prieboj.sk` (Laravel, standard deployments), app in the repository root:
 
-- **Web directory**: `/server/public` (or, if the site has a *root directory* setting, root `/server` + web `/public`)
+- **Web directory**: `/public`
 - **Composer credentials** (Settings → Composer): `composer.fluxui.dev`, your Flux account e-mail + license key
 - **Deploy script**:
   ```bash
@@ -129,18 +127,28 @@ Site `notes.prieboj.sk` (Laravel, standard deployments). The app lives in `serve
   bash deploy/forge-deploy.sh
   ```
   (`deploy/forge-deploy.sh` installs, builds assets, migrates, caches, restarts queue + FPM)
-- **Environment** (Settings → Environment): production values, see `server/.env.example`;
+- **Environment** (Settings → Environment): production values, see `.env.example`;
   set `REGISTRATION_ENABLED=true` only until you have registered your account
   (`APP_URL=https://notes.prieboj.sk`, `APP_ENV=production`, `APP_DEBUG=false`, MySQL `DB_*`,
-  SMTP `MAIL_*`, `ELEVENLABS_API_KEY`, `ANTHROPIC_API_KEY`, `DB_QUEUE_RETRY_AFTER=1300`)
+  SMTP `MAIL_*`, `ANTHROPIC_API_KEY`, `DB_QUEUE_RETRY_AFTER=1300`)
 - **Queue worker** (Processes → background process): working directory
-  `/home/forge/notes.prieboj.sk/server`, command
+  `/home/forge/notes.prieboj.sk`, command
   `php8.4 artisan queue:work database --timeout=1200 --tries=2 --sleep=3`
 - **Scheduler** (Processes → Scheduler, every minute):
-  `php8.4 /home/forge/notes.prieboj.sk/server/artisan schedule:run`
-- **Uploads**: server → Runtime → PHP → max file upload size ≥ `MEETINGS_MAX_UPLOAD_MB` (300 MB);
-  check the site's nginx config has a matching `client_max_body_size`
-- **SSL**: Let's Encrypt certificate for the domain (the phone app requires https)
+  `php8.4 /home/forge/notes.prieboj.sk/artisan schedule:run`
+- **SSL**: Let's Encrypt certificate for the domain (installing the PWA requires https)
+
+### Moving a site that was deployed from `server/`
+
+The app used to live in `server/`. For a site set up that way, do this once, together with
+the first deploy of the new layout (the site is down between the deploy and step 1):
+
+1. Site → Settings: web directory `/public` (and root directory `/` if it was `/server`).
+2. Queue worker: working directory `/home/forge/notes.prieboj.sk`, then restart it.
+3. Scheduler: `php8.4 /home/forge/notes.prieboj.sk/artisan schedule:run`.
+
+The deploy script copies `server/.env` and `server/storage/app` to their new places by itself.
+When the site works, delete what is left of the old folder on the server: `rm -rf server`.
 
 ## Priority rules
 
@@ -156,10 +164,10 @@ All priority changes go through `App\Services\PriorityBoard`:
 
 1. ✅ Companies, projects, tasks, priority board
 2. ✅ Time tracking (one running timer, manual entries, weekly/monthly report)
-3. ✅ Meetings: record/upload → transcribe (ElevenLabs Scribe, sk/cs) → minutes + suggested tasks (Claude)
+3. ✅ Meetings: minutes + suggested tasks (Claude); recording and transcription were removed again in step 9
 4. ✅ Daily e-mail digest (per-user time, weekends optional; `digest:send` runs every minute, sends once a day)
-5. ✅ NativePHP Android app (urgent list, timer, quick add, meeting recording)
-6. ✅ Android home-screen widget (local NativePHP plugin `mobile/packages/prio-widget`)
+5. ✅ NativePHP Android app (urgent list, timer, quick add, meeting recording); removed in step 9
+6. ✅ Android home-screen widget; removed with the app
 7. ✅ Notes written in the app → suggested tasks, marked for me or for the AI
 8. ✅ AI tasks: local runner + Claude Code, results and re-runs on `/ai`
-9. ✅ Meetings from pasted Google Meet text; PWA instead of the phone app
+9. ✅ Meetings from pasted Google Meet text; PWA instead of the phone app; one Laravel app in the repository root

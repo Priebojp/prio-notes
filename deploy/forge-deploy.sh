@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the Laravel app in server/ on Laravel Forge (standard, non zero-downtime site).
+# Deploys the app on Laravel Forge (standard, non zero-downtime site).
 #
 # Forge deploy script (Site → Deployments → Deploy script):
 #
@@ -13,14 +13,22 @@ set -euo pipefail
 PHP=${FORGE_PHP:-php}
 COMPOSER=${FORGE_COMPOSER:-composer}
 
-REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
-cd "$REPO_ROOT/server"
+cd "$(dirname "$0")/.."
 
-# Forge's environment editor writes .env either into the repo root or into
-# server/ (when the site's root directory is set to /server). The app reads
-# server/.env, so link the root one in if that is where it lives.
-if [ ! -e .env ] && [ -f "$REPO_ROOT/.env" ]; then
-    ln -s ../.env .env
+# One-time move: the app used to live in server/. Git moved the tracked files;
+# what git does not track (.env, uploaded files) is carried over here. This
+# block does nothing once server/ is gone and can then be deleted.
+if [ -d server ]; then
+    if [ ! -e .env ] && [ -f server/.env ]; then
+        # -L: server/.env may be a link to an .env that Forge wrote elsewhere
+        cp -L server/.env .env
+        echo 'Moved server/.env to .env'
+    fi
+    if [ -d server/storage/app ]; then
+        cp -an server/storage/app/. storage/app/
+        echo 'Copied server/storage/app into storage/app'
+    fi
+    echo 'The old server/ folder is no longer used. After checking the site, remove it: rm -rf server'
 fi
 
 $COMPOSER install --no-dev --no-interaction --prefer-dist --optimize-autoloader

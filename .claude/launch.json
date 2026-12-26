@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "server", "runtimeExecutable": "php", "runtimeArgs": ["server/artisan", "serve", "--port=8000"], "port": 8000 }
+    { "name": "server", "runtimeExecutable": "php", "runtimeArgs": ["artisan", "serve", "--port=8000"], "port": 8000 }
   ]
 }
