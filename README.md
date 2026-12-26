@@ -114,7 +114,8 @@ and `MAIL_FROM_ADDRESS`.
 
 ## Deploying on Forge
 
-Site `notes.prieboj.sk`, an ordinary Laravel site deployed by Forge's own deploy script:
+Site `notes.prieboj.sk`, an ordinary Laravel site with zero-downtime deployments, deployed by
+Forge's own deploy script. The live release is `/home/forge/notes.prieboj.sk/current`:
 
 - **Web directory**: `/public`
 - **Composer credentials** (Settings → Composer): `composer.fluxui.dev`, your Flux account e-mail + license key
@@ -126,31 +127,14 @@ Site `notes.prieboj.sk`, an ordinary Laravel site deployed by Forge's own deploy
   (`APP_URL=https://notes.prieboj.sk`, `APP_ENV=production`, `APP_DEBUG=false`, MySQL `DB_*`,
   SMTP `MAIL_*`, `ANTHROPIC_API_KEY`, `DB_QUEUE_RETRY_AFTER=1300`)
 - **Queue worker** (Processes → background process): working directory
-  `/home/forge/notes.prieboj.sk`, command
+  `/home/forge/notes.prieboj.sk/current`, command
   `php8.4 artisan queue:work database --timeout=1200 --tries=2 --sleep=3`
 - **Scheduler** (Processes → Scheduler, every minute):
-  `php8.4 /home/forge/notes.prieboj.sk/artisan schedule:run`
+  `php8.4 /home/forge/notes.prieboj.sk/current/artisan schedule:run`
 - **SSL**: Let's Encrypt certificate for the domain (installing the PWA requires https)
 
-### Moving a site that was deployed from `server/`
-
-The app used to live in `server/` and was deployed by a script in the repository
-(`deploy/forge-deploy.sh`, now removed). For a site set up that way, do this once:
-
-1. Site → Deployments: replace the deploy script with Forge's default (it must not call
-   `deploy/forge-deploy.sh` any more), see above for what it has to do.
-2. Site → Settings: web directory `/public` (and root directory `/` if it was `/server`).
-3. On the server, before the first deploy, carry over what git does not track:
-   ```bash
-   cd /home/forge/notes.prieboj.sk
-   [ -e .env ] || cp -L server/.env .env
-   mkdir -p storage/app && cp -an server/storage/app/. storage/app/
-   ```
-4. Deploy.
-5. Queue worker: working directory `/home/forge/notes.prieboj.sk`, then restart it.
-6. Scheduler: `php8.4 /home/forge/notes.prieboj.sk/artisan schedule:run`.
-
-When the site works, delete what is left of the old folder on the server: `rm -rf server`.
+The app used to live in `server/`; a queue worker or scheduler entry that still points to
+`…/current/server` fails with "couldn't chdir" and has to be changed to the paths above.
 
 ## Priority rules
 
