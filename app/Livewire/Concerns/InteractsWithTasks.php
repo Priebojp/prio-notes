@@ -82,6 +82,22 @@ trait InteractsWithTasks
         $this->attempt(fn () => $this->board()->moveDown($this->findTask($id)));
     }
 
+    /** Straight to another priority, at its end: the row menu's way around dragging across a long list. */
+    public function moveTo(int $id, int $priority): void
+    {
+        $task = $this->findTask($id);
+
+        $this->attempt(fn () => $this->board()->place($task, Priority::from($priority)));
+    }
+
+    public function deleteTask(int $id): void
+    {
+        $this->board()->delete($this->findTask($id));
+        $this->dispatch('tasks-changed');
+        $this->dispatch('timer-changed');
+        Flux::toast(text: 'Úloha zmazaná.');
+    }
+
     /** @return EloquentCollection<int, Task> */
     #[Computed]
     public function conflictOccupants(): EloquentCollection

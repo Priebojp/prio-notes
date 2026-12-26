@@ -25,7 +25,9 @@
 
             <div class="flex gap-2">
                 @unless ($document->isUntouched())
-                    <flux:button type="button" variant="danger" icon="trash" wire:click="delete" wire:confirm="Naozaj zmazať tento dokument?">Zmazať</flux:button>
+                    <x-confirm action="delete" text="Naozaj zmazať tento dokument?" position="top" align="start">
+                        <flux:button type="button" variant="ghost" icon="trash" class="text-red-600! dark:text-red-400!">Zmazať</flux:button>
+                    </x-confirm>
                 @endunless
                 <flux:spacer />
                 <flux:button type="button" variant="ghost" wire:click="cancel">Zrušiť</flux:button>

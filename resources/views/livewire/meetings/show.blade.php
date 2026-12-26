@@ -182,9 +182,13 @@
         <flux:separator class="my-6" />
         <div class="flex flex-wrap gap-2">
             @if ($meeting->audio_path)
-                <flux:button size="sm" icon="speaker-x-mark" wire:click="deleteAudio" wire:confirm="Zmazať nahrávku? Prepis a zápis zostanú.">Zmazať nahrávku</flux:button>
+                <x-confirm action="deleteAudio" text="Zmazať nahrávku? Prepis a zápis zostanú." position="top" align="start">
+                    <flux:button size="sm" icon="speaker-x-mark">Zmazať nahrávku</flux:button>
+                </x-confirm>
             @endif
-            <flux:button size="sm" variant="danger" icon="trash" wire:click="delete" wire:confirm="Zmazať celú poradu? Úlohy, ktoré z nej vznikli, zostanú.">Zmazať poradu</flux:button>
+            <x-confirm action="delete" text="Zmazať celú poradu? Úlohy, ktoré z nej vznikli, zostanú." position="top" align="start">
+                <flux:button size="sm" variant="danger" icon="trash">Zmazať poradu</flux:button>
+            </x-confirm>
         </div>
     </flux:modal>
 

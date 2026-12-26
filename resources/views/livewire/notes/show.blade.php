@@ -21,8 +21,9 @@
         </div>
         <div class="flex shrink-0 items-center gap-3">
             <flux:switch wire:model.live="isPrivate" label="Súkromná" />
-            <flux:button variant="ghost" icon="trash" wire:click="delete" aria-label="Zmazať poznámku"
-                wire:confirm="Zmazať poznámku? Úlohy, ktoré z nej vznikli, zostanú." />
+            <x-confirm action="delete" text="Zmazať poznámku? Úlohy, ktoré z nej vznikli, zostanú.">
+                <flux:button variant="ghost" icon="trash" aria-label="Zmazať poznámku" />
+            </x-confirm>
         </div>
     </div>
 

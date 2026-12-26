@@ -52,6 +52,6 @@ class Runner extends Component
         Auth::user()->tokens()->whereKey($id)->delete();
         unset($this->tokens);
 
-        Flux::toast(text: 'Token zrušený.');
+        Flux::toast(text: 'Token odobratý.');
     }
 }

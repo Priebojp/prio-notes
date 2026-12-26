@@ -23,7 +23,8 @@ use Livewire\Component;
 
 /**
  * Create / edit dialog, mounted once in the app layout and opened with the
- * browser event `edit-task` ({ id } to edit, { projectId } to preselect).
+ * browser event `edit-task` ({ id } to edit; { projectId } and { priority }
+ * preselect them for a new task).
  */
 class TaskEditor extends Component
 {
@@ -53,7 +54,7 @@ class TaskEditor extends Component
     public string $logNote = '';
 
     #[On('edit-task')]
-    public function open(?int $id = null, ?int $projectId = null): void
+    public function open(?int $id = null, ?int $projectId = null, ?int $priority = null): void
     {
         $this->resetValidation();
         $this->reset('taskId', 'title', 'notes', 'projectId', 'dueDate', 'priority', 'assignee', 'estimateMinutes', 'logMinutes', 'logNote');
@@ -72,6 +73,7 @@ class TaskEditor extends Component
             $this->estimateMinutes = $task->estimate_minutes;
         } else {
             $this->projectId = $projectId;
+            $this->priority = (Priority::tryFrom((int) $priority) ?? Priority::from($this->priority))->value;
         }
 
         Flux::modal('task-editor')->show();
@@ -122,11 +124,13 @@ class TaskEditor extends Component
 
     public function delete(): void
     {
-        $this->board()->delete($this->findTask($this->taskId));
+        $this->deleteTask((int) $this->taskId);
+
+        // The dialog stays mounted: without this its next render would look the deleted task up.
+        $this->reset('taskId');
+        unset($this->timeEntries, $this->trackedSeconds, $this->latestRun);
 
         Flux::modal('task-editor')->close();
-        $this->dispatch('tasks-changed');
-        Flux::toast(text: 'Úloha zmazaná.');
     }
 
     public function logTime(): void

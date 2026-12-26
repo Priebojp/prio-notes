@@ -51,7 +51,10 @@ php runner/prio-runner.php         # beží a čaká na úlohy</pre>
                         <span class="shrink-0 text-xs text-zinc-500">
                             {{ $token->last_used_at ? 'použitý '.$token->last_used_at->diffForHumans() : 'nepoužitý' }}
                         </span>
-                        <flux:button size="xs" variant="ghost" wire:click="revoke({{ $token->id }})" wire:confirm="Zrušiť token „{{ $token->name }}“? Zariadenie, ktoré ho používa, sa odpojí.">Zrušiť</flux:button>
+                        <x-confirm action="revoke({{ $token->id }})" label="Odobrať token" position="top"
+                            text="Odobrať token „{{ $token->name }}“? Zariadenie, ktoré ho používa, sa odpojí.">
+                            <flux:button size="xs" variant="ghost">Odobrať</flux:button>
+                        </x-confirm>
                     </div>
                 @empty
                     <flux:text>Žiadne tokeny.</flux:text>

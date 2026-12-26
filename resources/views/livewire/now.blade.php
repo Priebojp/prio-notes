@@ -8,10 +8,10 @@
     </div>
 
     <form wire:submit="quickAdd" class="flex gap-2">
-        <div class="flex-1">
-            <flux:input wire:model="quickTitle" placeholder="Rýchlo pridať úlohu…" icon="pencil-square" />
+        <div class="min-w-0 flex-1">
+            <flux:input wire:model="quickTitle" placeholder="Pridať úlohu…" icon="pencil-square" />
         </div>
-        <flux:select wire:model="quickPriority" class="max-w-32">
+        <flux:select wire:model="quickPriority" class="w-28! shrink-0" aria-label="Priorita">
             @foreach (\App\Enums\Priority::cases() as $case)
                 <flux:select.option :value="$case->value">{{ $case->label() }}</flux:select.option>
             @endforeach

@@ -40,9 +40,9 @@ class SecurityTest extends TestCase
         $response->assertOk();
 
         $response->assertSee('Passkeys');
-        $response->assertSee('No passkeys yet');
+        $response->assertSee('Zatiaľ žiadne passkeys');
         $response->assertSee('Dvojfaktorové overenie');
-        $response->assertSee('Enable 2FA');
+        $response->assertSee('Zapnúť 2FA');
     }
 
     public function test_security_settings_page_requires_password_confirmation_when_enabled(): void

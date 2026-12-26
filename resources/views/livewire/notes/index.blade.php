@@ -7,6 +7,18 @@
         <flux:button icon="plus" variant="primary" wire:click="create">Nová poznámka</flux:button>
     </div>
 
+    <div class="flex flex-wrap items-center gap-2">
+        <div class="min-w-48 flex-1">
+            <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="Hľadať v poznámkach…" aria-label="Hľadať v poznámkach" clearable />
+        </div>
+        @if ($this->pendingNotes > 0 || $pendingOnly)
+            <flux:button wire:click="$toggle('pendingOnly')" :variant="$pendingOnly ? 'primary' : 'outline'" icon="list-bullet"
+                aria-pressed="{{ $pendingOnly ? 'true' : 'false' }}">
+                S návrhmi úloh · {{ $this->pendingNotes }}
+            </flux:button>
+        @endif
+    </div>
+
     <div class="flex flex-col gap-2">
         @forelse ($this->notes as $note)
             <a href="{{ route('notes.show', $note) }}" wire:navigate wire:key="note-{{ $note->id }}"
@@ -32,9 +44,13 @@
                 @endif
             </a>
         @empty
-            <flux:callout icon="pencil-square" heading="Zatiaľ žiadne poznámky">
-                Nová poznámka dostane dátum a čas vytvorenia. Projekt môžeš naznačiť riadkom ako „bikeup:" a všetko pod ním sa priradí k nemu.
-            </flux:callout>
+            @if (trim($search) !== '' || $pendingOnly)
+                <flux:text>Nič sa nenašlo.</flux:text>
+            @else
+                <flux:callout icon="pencil-square" heading="Zatiaľ žiadne poznámky">
+                    Nová poznámka dostane dátum a čas vytvorenia. Projekt môžeš naznačiť riadkom ako „bikeup:" a všetko pod ním sa priradí k nemu.
+                </flux:callout>
+            @endif
         @endforelse
     </div>
 

@@ -21,7 +21,7 @@
                     @endforeach
                 </flux:select>
 
-                <flux:date-picker wire:model="dueDate" label="Termín" locale="sk-SK" start-day="1" clearable with-today />
+                <flux:date-picker wire:model="dueDate" label="Termín" placeholder="Bez termínu" locale="sk-SK" start-day="1" clearable with-today />
             </div>
 
             <div class="grid grid-cols-2 gap-4">
@@ -48,8 +48,9 @@
 
             <div class="flex gap-2">
                 @if ($taskId)
-                    <flux:button type="button" variant="danger" icon="trash" wire:click="delete"
-                        wire:confirm="Naozaj zmazať túto úlohu?">Zmazať</flux:button>
+                    <x-confirm action="delete" text="Zmazať túto úlohu aj so zapísaným časom?" position="top" align="start">
+                        <flux:button type="button" variant="ghost" icon="trash" class="text-red-600! dark:text-red-400!">Zmazať</flux:button>
+                    </x-confirm>
                 @endif
                 <flux:spacer />
                 <flux:modal.close>
@@ -74,13 +75,11 @@
                     @endif
                 </div>
 
-                <form wire:submit="logTime" class="flex flex-wrap items-start gap-2">
-                    <flux:input type="number" wire:model="logMinutes" placeholder="min" min="1" class="max-w-24" aria-label="Minúty" />
-                    <flux:date-picker wire:model="logDate" class="max-w-40" aria-label="Deň" locale="sk-SK" start-day="1" max="today" />
-                    <div class="min-w-32 flex-1">
-                        <flux:input wire:model="logNote" placeholder="Poznámka (nepovinné)" aria-label="Poznámka" />
-                    </div>
-                    <flux:button type="submit" icon="plus">Zapísať</flux:button>
+                <form wire:submit="logTime" class="grid grid-cols-[5.5rem_1fr] gap-2 sm:grid-cols-[5.5rem_10rem_1fr_auto]">
+                    <flux:input type="number" wire:model="logMinutes" placeholder="min" min="1" aria-label="Minúty" />
+                    <flux:date-picker wire:model="logDate" aria-label="Deň" locale="sk-SK" start-day="1" max="today" />
+                    <flux:input wire:model="logNote" placeholder="Poznámka (nepovinné)" aria-label="Poznámka" class="col-span-2 sm:col-span-1" />
+                    <flux:button type="submit" icon="plus" class="col-span-2 sm:col-span-1">Zapísať</flux:button>
                 </form>
                 <flux:error name="logMinutes" />
                 <flux:error name="logDate" />
@@ -92,8 +91,9 @@
                                 <span class="w-28 shrink-0 text-zinc-500">{{ $entry->started_at->translatedFormat('j. n. H:i') }}</span>
                                 <span class="w-20 shrink-0 tabular-nums">{{ $entry->isRunning() ? 'beží…' : \App\Support\Duration::human($entry->seconds) }}</span>
                                 <span class="min-w-0 flex-1 truncate text-zinc-500">{{ $entry->note }}</span>
-                                <flux:button size="xs" variant="ghost" icon="x-mark" wire:click="deleteEntry({{ $entry->id }})"
-                                    wire:confirm="Zmazať tento záznam času?" aria-label="Zmazať záznam" />
+                                <x-confirm action="deleteEntry({{ $entry->id }})" text="Zmazať tento záznam času?" position="top">
+                                    <flux:button type="button" size="xs" variant="ghost" icon="x-mark" aria-label="Zmazať záznam" />
+                                </x-confirm>
                             </div>
                         @endforeach
                     </div>

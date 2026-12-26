@@ -266,3 +266,21 @@ it('reports a rejected API key clearly', function () {
 
     (new ClaudeNoteProcessor($client, 'claude-opus-5-5', 'medium'))->process(Note::factory()->for($this->user)->create());
 })->throws(MissingCredentials::class, 'odmietol API kľúč');
+
+it('finds notes by their text and by waiting suggestions', function () {
+    $plain = Note::factory()->for($this->user)->create(['body' => 'kúpiť kávu do kancelárie']);
+    $waiting = Note::factory()->for($this->user)->create(['body' => 'export časov skladu']);
+    $waiting->suggestions()->create(['title' => 'Export časov skladu']);
+    $done = Note::factory()->for($this->user)->create(['body' => 'zavolať kuriérovi']);
+    $done->suggestions()->create(['title' => 'Zavolať kuriérovi', 'status' => ActionItemStatus::Dismissed]);
+
+    Livewire::test(Index::class)
+        ->assertSet('pendingNotes', 1)
+        ->set('search', 'káv')
+        ->assertSee('kúpiť kávu')->assertDontSee('export časov')
+        ->set('search', '')
+        ->set('pendingOnly', true)
+        ->assertSee('export časov')->assertDontSee('kúpiť kávu')->assertDontSee('zavolať kuriérovi')
+        ->set('search', '100%')
+        ->assertSee('Nič sa nenašlo.');
+});

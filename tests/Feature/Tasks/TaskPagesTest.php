@@ -127,3 +127,58 @@ it('creates companies and projects', function () {
         ->call('saveProject')
         ->assertRedirect(route('projects.show', $this->user->projects()->first()));
 });
+
+it('moves a task to another priority from its menu', function () {
+    $task = Task::factory()->for($this->user)->priority(Priority::Backlog)->create();
+
+    Livewire::test(Board::class)->call('moveTo', $task->id, Priority::P2->value)->assertSet('conflictPriority', null);
+
+    expect($task->fresh()->priority)->toBe(Priority::P2);
+});
+
+it('asks what to demote when the menu moves a task into a full P1', function () {
+    Task::factory()->for($this->user)->priority(Priority::P1)->create(['title' => 'Staré P1']);
+    $task = Task::factory()->for($this->user)->priority(Priority::Backlog)->create();
+
+    Livewire::test(Board::class)
+        ->call('moveTo', $task->id, Priority::P1->value)
+        ->assertSet('conflictPriority', 1)
+        ->assertSee('Staré P1');
+
+    expect($task->fresh()->priority)->toBe(Priority::Backlog);
+});
+
+it('deletes a task from its menu, only for its owner', function () {
+    $task = Task::factory()->for($this->user)->create();
+    $foreign = Task::factory()->create();
+
+    Livewire::test(Board::class)->call('deleteTask', $task->id)->assertHasNoErrors();
+    Livewire::test(Board::class)->call('deleteTask', $foreign->id)->assertNotFound();
+
+    expect(Task::find($task->id))->toBeNull()
+        ->and(Task::find($foreign->id))->not->toBeNull();
+});
+
+it('survives deleting the task that is open in the editor', function () {
+    $task = Task::factory()->for($this->user)->create();
+
+    Livewire::test(TaskEditor::class)
+        ->call('open', $task->id)
+        ->call('delete')
+        ->assertSet('taskId', null)
+        ->dispatch('tasks-changed')
+        ->assertOk();
+
+    expect(Task::find($task->id))->toBeNull();
+});
+
+it('opens a new task for the priority of the column it was added in', function () {
+    Livewire::test(TaskEditor::class)->call('open', null, null, Priority::P2->value)->assertSet('priority', 2);
+    Livewire::test(TaskEditor::class)->call('open', null, null, 99)->assertSet('priority', 3);
+});
+
+it('lays the board out with every priority and a way to add into it', function () {
+    $this->get(route('board'))->assertOk()
+        ->assertSeeInOrder(['Nová úloha do P1', 'Nová úloha do P2', 'Nová úloha do P3', 'Nová úloha do Backlog'])
+        ->assertDontSee('wire:confirm');
+});
