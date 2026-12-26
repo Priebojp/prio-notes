@@ -17,7 +17,7 @@ return [
     |
     */
 
-    // The API is used only with bearer tokens (phone app), never with SPA cookies.
+    // The API is used only with bearer tokens, never with SPA cookies.
     'stateful' => array_filter(explode(',', (string) env('SANCTUM_STATEFUL_DOMAINS', ''))),
 
     /*
@@ -45,7 +45,7 @@ return [
     |
     */
 
-    // Phone app tokens: half a year, then log in again.
+    // API tokens (the runner): half a year, then create a new one in Settings.
     'expiration' => (int) env('SANCTUM_EXPIRATION_MINUTES', 60 * 24 * 180),
 
     /*

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
-/** Log the phone app in with e-mail + password (+ 2FA code when enabled). */
+/** Issue an API token for e-mail + password (+ 2FA code when enabled). */
 class TokenController extends Controller
 {
     public function store(Request $request, TwoFactorAuthenticationProvider $twoFactor): JsonResponse

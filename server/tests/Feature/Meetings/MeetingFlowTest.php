@@ -8,18 +8,13 @@ use App\Livewire\Meetings\Index;
 use App\Livewire\Meetings\Show;
 use App\Meetings\ActionItemDraft;
 use App\Meetings\Contracts\Summarizer;
-use App\Meetings\Contracts\Transcriber;
 use App\Meetings\MeetingNotes;
-use App\Meetings\MeetingRecorder;
 use App\Meetings\MissingCredentials;
-use App\Meetings\Transcript;
-use App\Meetings\TranscriptSegment;
 use App\Models\Company;
 use App\Models\Meeting;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -29,18 +24,12 @@ beforeEach(function () {
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
 
-    $this->app->instance(Transcriber::class, new class implements Transcriber
-    {
-        public function transcribe(string $disk, string $path, ?string $language): Transcript
-        {
-            return new Transcript([
-                new TranscriptSegment('speaker_0', 0, 3, 'Treba poslať ponuku do piatku.'),
-                new TranscriptSegment('speaker_1', 3, 6, 'Dobre, ja ju pošlem.'),
-            ], 'slk', 6);
-        }
-    });
+    useWorkingSummarizer();
+});
 
-    $this->app->instance(Summarizer::class, new class implements Summarizer
+function useWorkingSummarizer(): void
+{
+    app()->instance(Summarizer::class, new class implements Summarizer
     {
         public function summarize(Meeting $meeting): MeetingNotes
         {
@@ -50,45 +39,50 @@ beforeEach(function () {
             ]);
         }
     });
-});
-
-function recordMeeting(array $overrides = []): Meeting
-{
-    // Recordings still arrive through the API; the web form takes pasted text.
-    return app(MeetingRecorder::class)->store(
-        test()->user,
-        UploadedFile::fake()->create('porada.webm', 200, 'audio/webm'),
-        now(),
-        $overrides['title'] ?? null,
-        $overrides['projectId'] ?? null,
-        'sk',
-    )->fresh();
 }
 
-it('stores the recording and runs transcription and minutes', function () {
-    $meeting = recordMeeting();
+function useFailingSummarizer(Throwable $error): void
+{
+    app()->instance(Summarizer::class, new class($error) implements Summarizer
+    {
+        public function __construct(private Throwable $error) {}
 
-    expect($meeting->status)->toBe(MeetingStatus::Ready)
-        ->and($meeting->title)->toBe('Ponuka pre klienta')
-        ->and($meeting->speakers)->toBe(['speaker_0' => 'Rečník 1', 'speaker_1' => 'Rečník 2'])
-        ->and($meeting->segments())->toHaveCount(2)
-        ->and($meeting->duration_seconds)->toBe(6)
-        ->and($meeting->actionItems()->count())->toBe(2);
+        public function summarize(Meeting $meeting): MeetingNotes
+        {
+            throw $this->error;
+        }
+    });
+}
 
-    Storage::disk('local')->assertExists($meeting->audio_path);
-});
+/** A meeting made the way the user makes one: text pasted from Google Meet. */
+function pasteMeeting(array $overrides = []): Meeting
+{
+    try {
+        Livewire::test(Create::class)
+            ->set('text', "Zhrnutie\nPeter a Jano prebrali ponuku pre klienta. Jano ju pošle do piatku.")
+            ->set($overrides)
+            ->call('save');
+    } catch (RuntimeException) {
+        // The sync queue rethrows after the job's failed() hook ran.
+    }
 
-it('keeps a title the user typed', function () {
-    expect(recordMeeting(['title' => 'Týždenný sync'])->title)->toBe('Týždenný sync');
-});
+    return Meeting::latest('id')->firstOrFail();
+}
+
+/** A meeting recorded before recording was removed: transcript, speakers and an audio file. */
+function recordedMeeting(User $user, array $attributes = []): Meeting
+{
+    $meeting = Meeting::factory()->ready()->for($user)->create($attributes);
+
+    $path = "meetings/{$user->id}/{$meeting->id}.webm";
+    Storage::disk('local')->put($path, 'audio-bytes');
+    $meeting->forceFill(['audio_path' => $path, 'audio_mime' => 'audio/webm'])->save();
+
+    return $meeting;
+}
 
 it('turns text pasted from Google Meet into minutes and suggestions', function () {
-    Livewire::test(Create::class)
-        ->set('text', "Zhrnutie\nPeter a Jano prebrali ponuku pre klienta. Jano ju pošle do piatku.")
-        ->call('save')
-        ->assertHasNoErrors();
-
-    $meeting = Meeting::latest('id')->firstOrFail();
+    $meeting = pasteMeeting();
 
     expect($meeting->status)->toBe(MeetingStatus::Ready)
         ->and($meeting->title)->toBe('Ponuka pre klienta')
@@ -105,32 +99,40 @@ it('needs some text to make minutes from', function () {
     Livewire::test(Create::class)->set('text', 'krátke')->call('save')->assertHasErrors('text');
 });
 
-it('marks the meeting failed and can retry from the failed step', function () {
-    $this->app->instance(Summarizer::class, new class implements Summarizer
-    {
-        public function summarize(Meeting $meeting): MeetingNotes
-        {
-            throw new RuntimeException('API nedostupné');
-        }
-    });
+it('keeps a title the user typed', function () {
+    expect(pasteMeeting(['title' => 'Týždenný sync'])->title)->toBe('Týždenný sync');
+});
 
-    $meeting = null;
-    try {
-        $meeting = recordMeeting();
-    } catch (RuntimeException) {
-        $meeting = Meeting::latest('id')->firstOrFail();
-    }
+it('marks the meeting failed and can be tried again', function () {
+    useFailingSummarizer(new RuntimeException('API nedostupné'));
 
-    // Sync queue rethrows after the job's failed() hook ran.
-    expect($meeting->fresh()->status)->toBe(MeetingStatus::Failed)
-        ->and($meeting->fresh()->error)->toContain('API nedostupné')
-        ->and($meeting->fresh()->transcript)->not->toBeNull();
+    $meeting = pasteMeeting();
+
+    expect($meeting->status)->toBe(MeetingStatus::Failed)
+        ->and($meeting->error)->toContain('API nedostupné')
+        ->and($meeting->source_text)->not->toBeNull();
+
+    useWorkingSummarizer();
+    Livewire::test(Show::class, ['meeting' => $meeting])->call('retry');
+
+    expect($meeting->fresh()->status)->toBe(MeetingStatus::Ready)
+        ->and($meeting->fresh()->error)->toBeNull()
+        ->and($meeting->actionItems()->count())->toBe(2);
+});
+
+it('fails right away when the API key is missing', function () {
+    useFailingSummarizer(new MissingCredentials('Chýba ANTHROPIC_API_KEY v .env.'));
+
+    $meeting = pasteMeeting();
+
+    expect($meeting->status)->toBe(MeetingStatus::Failed)
+        ->and($meeting->error)->toBe('Zápis zlyhal: Chýba ANTHROPIC_API_KEY v .env.');
 });
 
 it('turns a suggestion into a task in the chosen priority', function () {
     $company = Company::factory()->for($this->user)->create();
     $project = Project::factory()->for($this->user)->for($company)->create();
-    $meeting = recordMeeting(['projectId' => $project->id]);
+    $meeting = pasteMeeting(['projectId' => $project->id]);
     $item = $meeting->actionItems()->where('title', 'Poslať ponuku')->firstOrFail();
 
     Livewire::test(Show::class, ['meeting' => $meeting])
@@ -151,7 +153,7 @@ it('turns a suggestion into a task in the chosen priority', function () {
 
 it('asks what to demote when a suggestion goes into a full P1', function () {
     Task::factory()->for($this->user)->priority(Priority::P1)->create(['title' => 'Staré P1']);
-    $meeting = recordMeeting();
+    $meeting = pasteMeeting();
     $item = $meeting->actionItems()->where('title', 'Poslať ponuku')->firstOrFail();
 
     Livewire::test(Show::class, ['meeting' => $meeting])
@@ -164,7 +166,7 @@ it('asks what to demote when a suggestion goes into a full P1', function () {
 });
 
 it('creates all suggestions at once and can dismiss and restore', function () {
-    $meeting = recordMeeting();
+    $meeting = pasteMeeting();
     [$first, $second] = $meeting->actionItems()->orderBy('id')->get();
 
     $page = Livewire::test(Show::class, ['meeting' => $meeting])
@@ -178,9 +180,10 @@ it('creates all suggestions at once and can dismiss and restore', function () {
     $page->assertSet('items', []);
 });
 
-it('renames speakers and re-runs the minutes', function () {
-    $meeting = recordMeeting();
-    $meeting->actionItems()->first()->update(['status' => ActionItemStatus::Accepted]);
+it('renames the speakers of an old recording and re-runs the minutes', function () {
+    $meeting = recordedMeeting($this->user);
+    $meeting->actionItems()->create(['title' => 'Už prijatá', 'status' => ActionItemStatus::Accepted]);
+    $meeting->actionItems()->create(['title' => 'Ešte čaká']);
 
     Livewire::test(Show::class, ['meeting' => $meeting])
         ->set('speakerNames.speaker_0', 'Peter')
@@ -189,61 +192,49 @@ it('renames speakers and re-runs the minutes', function () {
 
     expect($meeting->fresh()->speakers)->toBe(['speaker_0' => 'Peter', 'speaker_1' => 'Jano'])
         // accepted suggestion kept, pending ones replaced by the new run
-        ->and($meeting->actionItems()->count())->toBe(3);
+        ->and($meeting->actionItems()->pluck('title')->all())->toBe(['Už prijatá', 'Poslať ponuku', 'Overiť ceny']);
 });
 
 it('shows meetings and their pages only to the owner', function () {
-    $meeting = recordMeeting();
+    $meeting = pasteMeeting();
+    $recorded = recordedMeeting($this->user);
 
     $this->get(route('meetings.index'))->assertOk()->assertSee('Ponuka pre klienta');
-    $this->get(route('meetings.show', $meeting))->assertOk()->assertSee('Dohodli sme ponuku.')->assertSee('Treba poslať ponuku do piatku.');
-    $this->get(route('meetings.audio', $meeting))->assertOk();
+    $this->get(route('meetings.show', $meeting))->assertOk()->assertSee('Dohodli sme ponuku.');
+    $this->get(route('meetings.show', $recorded))->assertOk()->assertSee('Do piatku pošlem ponuku.');
+    $this->get(route('meetings.audio', $recorded))->assertOk();
     $this->get(route('meetings.create'))->assertOk();
     Livewire::test(Index::class)->assertSee('2 návrhy úloh');
 
     $this->actingAs(User::factory()->create());
     $this->get(route('meetings.show', $meeting))->assertNotFound();
-    $this->get(route('meetings.audio', $meeting))->assertNotFound();
+    $this->get(route('meetings.audio', $recorded))->assertNotFound();
 });
 
 it('deletes a meeting with its recording but keeps created tasks', function () {
-    $meeting = recordMeeting();
-    $item = $meeting->actionItems()->where('title', 'Overiť ceny')->firstOrFail();
+    $meeting = recordedMeeting($this->user);
+    $item = $meeting->actionItems()->create(['title' => 'Overiť ceny']);
+    $path = $meeting->audio_path;
+
     $page = Livewire::test(Show::class, ['meeting' => $meeting]);
     $page->call('accept', $item->id);
-
     $page->call('delete')->assertRedirect(route('meetings.index'));
 
-    Storage::disk('local')->assertMissing($meeting->audio_path);
+    Storage::disk('local')->assertMissing($path);
     expect(Meeting::count())->toBe(0)
         ->and(Task::where('title', 'Overiť ceny')->first()->meeting_id)->toBeNull();
 });
 
 it('prunes old recordings but keeps the transcript', function () {
-    $old = recordMeeting();
-    $old->forceFill(['processed_at' => now()->subDays(31)])->save();
-    $fresh = recordMeeting();
+    $old = recordedMeeting($this->user, ['processed_at' => now()->subDays(31)]);
+    $fresh = recordedMeeting($this->user);
+    [$oldPath, $freshPath] = [$old->audio_path, $fresh->audio_path];
 
     $this->artisan('meetings:prune-audio')->assertSuccessful();
 
-    Storage::disk('local')->assertMissing($old->audio_path);
-    Storage::disk('local')->assertExists($fresh->audio_path);
+    Storage::disk('local')->assertMissing($oldPath);
+    Storage::disk('local')->assertExists($freshPath);
     expect($old->fresh()->audio_path)->toBeNull()
         ->and($old->fresh()->audio_deleted_at)->not->toBeNull()
         ->and($old->fresh()->transcript)->not->toBeNull();
-});
-
-it('fails right away when an API key is missing', function () {
-    $this->app->instance(Transcriber::class, new class implements Transcriber
-    {
-        public function transcribe(string $disk, string $path, ?string $language): Transcript
-        {
-            throw new MissingCredentials('Chýba ELEVENLABS_API_KEY v .env.');
-        }
-    });
-
-    $meeting = recordMeeting();
-
-    expect($meeting->status)->toBe(MeetingStatus::Failed)
-        ->and($meeting->error)->toBe('Prepis zlyhal: Chýba ELEVENLABS_API_KEY v .env.');
 });

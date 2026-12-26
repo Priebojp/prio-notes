@@ -12,7 +12,7 @@ use App\Services\UrgencyRanker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** The phone's main screen and home-screen widget: what is most urgent right now. */
+/** What is most urgent right now, with the running timer and the column capacities. */
 class NowController extends Controller
 {
     public function __invoke(Request $request, UrgencyRanker $ranker, TimeTracker $tracker): JsonResponse

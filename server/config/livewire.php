@@ -130,8 +130,7 @@ return [
 
     'temporary_file_upload' => [
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
-        // Meeting recordings can be long; keep in sync with PHP upload_max_filesize / nginx client_max_body_size.
-        'rules' => ['required', 'file', 'max:'.((int) env('MEETINGS_MAX_UPLOAD_MB', 300) * 1024)],
+        'rules' => null,                                      // Example: ['file', 'mimes:png,jpg']  | Default: ['required', 'file', 'max:12288'] (12MB)
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'
         'middleware' => null,                                 // Example: 'throttle:5,1'            | Default: 'throttle:60,1'
         'preview_mimes' => [                                  // Supported file types for temporary pre-signed file URLs...

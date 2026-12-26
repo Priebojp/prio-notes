@@ -9,7 +9,8 @@ use App\Http\Controllers\Api\TimerController;
 use App\Http\Controllers\Api\TokenController;
 use Illuminate\Support\Facades\Route;
 
-// Used by the phone app (mobile/). Bearer tokens via Sanctum.
+// JSON API with Sanctum bearer tokens (Settings → Runner). The runner on the user's PC uses
+// the runner/* routes; the rest is there for scripts and other clients.
 Route::name('api.')->group(function () {
     Route::post('tokens', [TokenController::class, 'store'])->middleware('throttle:6,1')->name('tokens.store');
 
@@ -35,7 +36,6 @@ Route::name('api.')->group(function () {
         Route::post('runner/runs/{run}/finish', [RunnerController::class, 'finish'])->name('runner.finish');
 
         Route::get('meetings', [MeetingController::class, 'index'])->name('meetings.index');
-        Route::post('meetings', [MeetingController::class, 'store'])->name('meetings.store');
         Route::get('meetings/{meeting}', [MeetingController::class, 'show'])->name('meetings.show');
     });
 });

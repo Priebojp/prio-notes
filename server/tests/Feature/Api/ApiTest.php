@@ -1,19 +1,12 @@
 <?php
 
-use App\Enums\MeetingStatus;
 use App\Enums\Priority;
-use App\Meetings\Contracts\Summarizer;
-use App\Meetings\Contracts\Transcriber;
-use App\Meetings\MeetingNotes;
-use App\Meetings\Transcript;
 use App\Models\Company;
 use App\Models\Meeting;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\TimeTracker;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Sanctum\Sanctum;
 
@@ -107,40 +100,14 @@ it('completes, reopens and times tasks, and hides other users tasks', function (
     $this->postJson("/api/tasks/{$foreign->id}/timer")->assertNotFound();
 });
 
-it('uploads a meeting recording from the phone', function () {
-    Storage::fake('local');
+it('lists meetings and shows the minutes of one', function () {
     Sanctum::actingAs($this->user);
-    $this->app->instance(Transcriber::class, new class implements Transcriber
-    {
-        public function transcribe(string $disk, string $path, ?string $language): Transcript
-        {
-            return new Transcript([], $language, 0);
-        }
-    });
-    $this->app->instance(Summarizer::class, new class implements Summarizer
-    {
-        public function summarize(Meeting $meeting): MeetingNotes
-        {
-            return new MeetingNotes('Telefón', 'Nič.', [], [], []);
-        }
-    });
-
-    $this->post('/api/meetings', ['audio' => UploadedFile::fake()->create('rec.m4a', 50, 'audio/mp4')], ['Accept' => 'application/json'])
-        ->assertUnprocessable()->assertJsonValidationErrors('consent');
-
-    $response = $this->post('/api/meetings', [
-        'audio' => UploadedFile::fake()->create('rec.m4a', 50, 'audio/mp4'),
-        'consent' => '1',
-        'language' => 'cs',
-    ], ['Accept' => 'application/json'])->assertCreated();
-
-    $meeting = Meeting::findOrFail($response->json('data.id'));
-    expect($meeting->language)->toBe('cs')
-        ->and($meeting->status)->toBe(MeetingStatus::Ready);
+    $meeting = Meeting::factory()->ready()->for($this->user)->create();
 
     $this->getJson('/api/meetings')->assertOk()->assertJsonPath('data.0.id', $meeting->id);
-    $this->getJson("/api/meetings/{$meeting->id}")->assertOk()->assertJsonPath('data.summary', 'Nič.');
+    $this->getJson("/api/meetings/{$meeting->id}")->assertOk()->assertJsonPath('data.summary', 'Prebrali sme web.');
     $this->getJson('/api/meetings/'.Meeting::factory()->create()->id)->assertNotFound();
+    $this->postJson('/api/meetings')->assertStatus(405);
 });
 
 it('lists active projects', function () {

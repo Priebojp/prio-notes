@@ -13,8 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Task actions for the phone app. Placing a task into a full priority column
- * answers 409 with the occupants (see bootstrap/app.php); the app then retries
+ * Task actions for API clients. Placing a task into a full priority column
+ * answers 409 with the occupants (see bootstrap/app.php); the client then retries
  * the place call with demote_id.
  */
 class TaskController extends Controller

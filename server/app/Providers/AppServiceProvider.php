@@ -5,8 +5,6 @@ namespace App\Providers;
 use Anthropic\Client as AnthropicClient;
 use App\Meetings\ClaudeSummarizer;
 use App\Meetings\Contracts\Summarizer;
-use App\Meetings\Contracts\Transcriber;
-use App\Meetings\ElevenLabsTranscriber;
 use App\Notes\ClaudeNoteProcessor;
 use App\Notes\Contracts\NoteProcessor;
 use Carbon\CarbonImmutable;
@@ -22,11 +20,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(Transcriber::class, fn () => new ElevenLabsTranscriber(
-            config('services.elevenlabs.key'),
-            config('services.elevenlabs.stt_model'),
-        ));
-
         $this->app->bind(Summarizer::class, fn () => new ClaudeSummarizer(
             $this->anthropicClient(),
             config('services.anthropic.model'),

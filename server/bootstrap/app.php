@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
-        // Phone app: a full priority column is a question for the user, not an error.
+        // API: a full priority column is a question for the user, not an error.
         $exceptions->render(fn (PriorityFullException $e, Request $request) => $request->is('api/*')
             ? response()->json([
                 'message' => $e->priority->label().' je plná. Vyber, ktorá úloha pôjde na '.$e->priority->lower()?->label().'.',

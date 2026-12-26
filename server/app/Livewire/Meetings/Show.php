@@ -177,7 +177,7 @@ class Show extends Component
 
     public function retry(MeetingPipeline $pipeline): void
     {
-        $pipeline->retry($this->meeting);
+        $pipeline->summarize($this->meeting);
     }
 
     public function deleteAudio(): void
