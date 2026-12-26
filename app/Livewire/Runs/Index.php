@@ -5,12 +5,10 @@ namespace App\Livewire\Runs;
 use App\Enums\Assignee;
 use App\Enums\RunStatus;
 use App\Livewire\Concerns\InteractsWithTasks;
+use App\Livewire\Concerns\ManagesRuns;
 use App\Models\Task;
 use App\Models\TaskRun;
-use App\Runs\RunQueue;
-use App\Services\TimeTracker;
 use Carbon\CarbonImmutable;
-use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -33,10 +31,7 @@ use Livewire\Component;
 #[Title('AI úlohy')]
 class Index extends Component
 {
-    use InteractsWithTasks;
-
-    /** @var array<int, string> run id => the user's answer or further instruction */
-    public array $replies = [];
+    use InteractsWithTasks, ManagesRuns;
 
     /** @return EloquentCollection<int, TaskRun> finished runs the user has not dealt with yet */
     #[Computed]
@@ -92,60 +87,6 @@ class Index extends Component
         return $this->queue()->lastSeen(Auth::user());
     }
 
-    /** Run the task again with what the user wrote (an answer to a question, a correction). */
-    public function rerun(int $runId): void
-    {
-        $run = $this->findRun($runId);
-
-        $this->validate(
-            ["replies.{$runId}" => [$run->status === RunStatus::NeedsInput ? 'required' : 'nullable', 'string', 'max:20000']],
-            ["replies.{$runId}.required" => 'Napíš odpoveď na otázku.'],
-        );
-
-        if ($run->task->isDone()) {
-            $this->board()->reopen($run->task);
-        }
-        $run->task->update(['assignee' => Assignee::Ai]);
-
-        $this->queue()->enqueue($run->task, $this->replies[$runId] ?? null);
-        $this->queue()->review($run);
-
-        unset($this->replies[$runId]);
-        $this->refreshRuns();
-        Flux::toast(text: 'Úloha je znova vo fronte.');
-    }
-
-    public function review(int $runId): void
-    {
-        $this->queue()->review($this->findRun($runId));
-        $this->refreshRuns();
-    }
-
-    /** The result is fine: close the task. */
-    public function finishTask(int $runId): void
-    {
-        $run = $this->findRun($runId);
-
-        if (! $run->task->isDone()) {
-            app(TimeTracker::class)->stopTask($run->task);
-            $this->board()->complete($run->task);
-        }
-        $this->queue()->review($run);
-
-        $this->refreshRuns();
-        $this->dispatch('tasks-changed');
-        Flux::toast(variant: 'success', text: 'Úloha je hotová.');
-    }
-
-    /** Take a task back from the AI before the runner starts it. */
-    public function takeBack(int $taskId): void
-    {
-        $this->queue()->withdraw($this->findTask($taskId));
-
-        $this->refreshRuns();
-        $this->dispatch('tasks-changed');
-    }
-
     public function refreshRuns(): void
     {
         unset($this->attention, $this->active, $this->waiting, $this->withoutRepo, $this->history, $this->runner);
@@ -160,15 +101,5 @@ class Index extends Component
     private function runs(): Builder
     {
         return TaskRun::query()->forUser(Auth::user())->with('task.project.company');
-    }
-
-    private function findRun(int $id): TaskRun
-    {
-        return TaskRun::query()->forUser(Auth::user())->with('task')->findOrFail($id);
-    }
-
-    private function queue(): RunQueue
-    {
-        return app(RunQueue::class);
     }
 }

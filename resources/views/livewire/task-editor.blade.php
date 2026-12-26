@@ -36,7 +36,7 @@
             @if ($assignee === 'ai')
                 <flux:text class="text-sm">
                     @if ($run = $this->latestRun)
-                        Posledný beh: <flux:link :href="route('runs.index')" wire:navigate>{{ $run->status->label() }}</flux:link>
+                        Posledný beh: <flux:link :href="route('tasks.show', $taskId)" wire:navigate>{{ $run->status->label() }}</flux:link>
                         @if ($run->finished_at) ({{ $run->finished_at->translatedFormat('j. n. H:i') }}) @endif
                     @else
                         Úlohu si vezme runner na tvojom PC. Projekt musí mať nastavený priečinok repozitára a poznámky by mali stačiť ako zadanie.

@@ -7,6 +7,7 @@ use App\Livewire\Projects\Show as ProjectShow;
 use App\Livewire\Runs\Index;
 use App\Livewire\Settings\Runner;
 use App\Livewire\TaskEditor;
+use App\Livewire\Tasks\Show as TaskShow;
 use App\Models\Company;
 use App\Models\Project;
 use App\Models\Task;
@@ -292,4 +293,84 @@ it('creates and revokes runner tokens', function () {
 
     $page->call('revoke', $this->user->tokens()->firstOrFail()->id);
     expect($this->user->tokens()->count())->toBe(0);
+});
+
+it('shows a task on a page of its own instead of opening the editor', function () {
+    $task = aiTask(['due_date' => '2026-12-31']);
+    $this->actingAs($this->user);
+
+    $this->get(route('runs.index'))->assertOk()
+        ->assertSee(route('tasks.show', $task), false)
+        ->assertDontSee("edit-task', { id: {$task->id} }", false);
+
+    $this->get(route('tasks.show', $task))->assertOk()
+        ->assertSee('Opraviť export skladu')
+        ->assertSee('Export padá na prázdnom riadku.')
+        ->assertSee('Čaká na runner')
+        ->assertSee('/home/me/bikeup')
+        ->assertSee('31. 12. 2026')
+        ->assertSee('Zatiaľ žiadny beh.')
+        ->assertSee('Upraviť');
+
+    $this->actingAs(User::factory()->create());
+    $this->get(route('tasks.show', $task))->assertNotFound();
+});
+
+it('lists every run of a task with its report on the task page', function () {
+    $task = aiTask();
+    $first = claimRun();
+    $this->postJson("/api/runner/runs/{$first}/finish", ['status' => 'needs_input', 'question' => 'Ktorý export?', 'session_id' => 's1'])->assertNoContent();
+
+    $this->actingAs($this->user);
+    Livewire::test(TaskShow::class, ['task' => $task])
+        ->assertSet('state', 'idle')
+        ->assertSee('Ktorý export?')
+        ->call('rerun', $first)
+        ->assertHasErrors("replies.{$first}")
+        ->set("replies.{$first}", 'Ten skladový.')
+        ->call('rerun', $first)
+        ->assertHasNoErrors()
+        ->assertSet('state', 'queued')
+        ->assertSee('Vo fronte');
+
+    Sanctum::actingAs($this->user);
+    $second = claimRun();
+    $this->postJson("/api/runner/runs/{$second}/finish", [
+        'status' => 'done', 'summary' => 'Skladový export opravený.', 'branch' => 'ai/task-1-x', 'commits' => ['abc1234 Fix'],
+    ])->assertNoContent();
+
+    $this->actingAs($this->user);
+    $page = Livewire::test(TaskShow::class, ['task' => $task])
+        ->assertSee(['Beh 2', 'Skladový export opravený.', 'Beh 1', 'Ktorý export?', 'Ten skladový.', 'ai/task-1-x'])
+        ->assertSee('Na kontrolu');
+
+    $page->call('finishTask', $second)->assertSet('state', 'done');
+    expect($task->fresh()->isDone())->toBeTrue()
+        ->and(TaskRun::findOrFail($second)->reviewed_at)->not->toBeNull();
+});
+
+it('explains on the task page why a task cannot run or that it is running', function () {
+    $this->actingAs($this->user);
+
+    $blocked = aiTask(['project_id' => null]);
+    Livewire::test(TaskShow::class, ['task' => $blocked])->assertSet('state', 'blocked')->assertSee('Úloha nemá projekt');
+
+    $mine = Task::factory()->for($this->user)->create(['title' => 'Zavolať klientovi']);
+    Livewire::test(TaskShow::class, ['task' => $mine])->assertSet('state', 'mine')->assertDontSee('Behy Claude Code');
+
+    $task = aiTask();
+    Sanctum::actingAs($this->user);
+    claimRun();
+    $this->actingAs($this->user);
+    Livewire::test(TaskShow::class, ['task' => $task])->assertSet('state', 'running')->assertSee('práve pracuje')->assertSee('slimbook');
+});
+
+it('leaves the task page when the task is deleted in the editor', function () {
+    $task = aiTask();
+    $this->actingAs($this->user);
+
+    $page = Livewire::test(TaskShow::class, ['task' => $task]);
+    $task->delete();
+
+    $page->dispatch('tasks-changed')->assertRedirect(route('runs.index'));
 });

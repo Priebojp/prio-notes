@@ -29,8 +29,7 @@
             <flux:card class="space-y-4" wire:key="attention-{{ $run->id }}">
                 <div class="flex items-start gap-3">
                     <div class="min-w-0 flex-1">
-                        <button type="button" class="cursor-pointer text-start font-medium hover:underline"
-                            x-on:click="$dispatch('edit-task', { id: {{ $run->task_id }} })">{{ $run->task->title }}</button>
+                        <a href="{{ route('tasks.show', $run->task_id) }}" wire:navigate class="font-medium hover:underline">{{ $run->task->title }}</a>
                         <div class="text-xs text-zinc-500">
                             @if ($run->task->project) {{ $run->task->project->company->name }} · {{ $run->task->project->name }} · @endif
                             {{ $run->finished_at?->translatedFormat('j. n. Y H:i') }}
@@ -71,8 +70,7 @@
             @foreach ($this->active as $run)
                 <div class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" wire:key="active-{{ $run->id }}">
                     <div class="min-w-0 flex-1">
-                        <button type="button" class="block max-w-full cursor-pointer truncate text-start text-sm font-medium hover:underline"
-                            x-on:click="$dispatch('edit-task', { id: {{ $run->task_id }} })">{{ $run->task->title }}</button>
+                        <a href="{{ route('tasks.show', $run->task_id) }}" wire:navigate class="block max-w-full truncate text-sm font-medium hover:underline">{{ $run->task->title }}</a>
                         <div class="truncate text-xs text-zinc-500">
                             @if ($run->task->project) {{ $run->task->project->company->name }} · {{ $run->task->project->name }} @endif
                             @if ($run->status === \App\Enums\RunStatus::Running) · od {{ $run->started_at->translatedFormat('H:i') }} @endif
@@ -89,8 +87,7 @@
             @foreach ($this->waiting as $task)
                 <div class="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900" wire:key="waiting-{{ $task->id }}">
                     <div class="min-w-0 flex-1">
-                        <button type="button" class="block max-w-full cursor-pointer truncate text-start text-sm font-medium hover:underline"
-                            x-on:click="$dispatch('edit-task', { id: {{ $task->id }} })">{{ $task->title }}</button>
+                        <a href="{{ route('tasks.show', $task->id) }}" wire:navigate class="block max-w-full truncate text-sm font-medium hover:underline">{{ $task->title }}</a>
                         <div class="truncate text-xs text-zinc-500">{{ $task->project->company->name }} · {{ $task->project->name }}</div>
                     </div>
                     <flux:badge size="sm" color="zinc">Čaká na runner</flux:badge>
@@ -107,8 +104,7 @@
             @foreach ($this->withoutRepo as $task)
                 <div class="flex items-center gap-3 rounded-lg border border-amber-300 bg-white px-3 py-2 dark:border-amber-700 dark:bg-zinc-900" wire:key="norepo-{{ $task->id }}">
                     <div class="min-w-0 flex-1">
-                        <button type="button" class="block max-w-full cursor-pointer truncate text-start text-sm font-medium hover:underline"
-                            x-on:click="$dispatch('edit-task', { id: {{ $task->id }} })">{{ $task->title }}</button>
+                        <a href="{{ route('tasks.show', $task->id) }}" wire:navigate class="block max-w-full truncate text-sm font-medium hover:underline">{{ $task->title }}</a>
                         <div class="truncate text-xs text-zinc-500">
                             {{ $task->project ? $task->project->company->name.' · '.$task->project->name : 'bez projektu' }}
                         </div>
@@ -132,7 +128,10 @@
                         <span class="shrink-0 text-xs text-zinc-500">{{ $run->finished_at?->translatedFormat('j. n. H:i') }}</span>
                         <flux:badge size="sm" :color="$run->status->color()">{{ $run->status->label() }}</flux:badge>
                     </summary>
-                    <x-run-report :run="$run" class="mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-700" />
+                    <div class="mt-4 space-y-4 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+                        <x-run-report :run="$run" />
+                        <flux:link :href="route('tasks.show', $run->task_id)" wire:navigate class="text-sm">Otvoriť úlohu</flux:link>
+                    </div>
                 </details>
             @endforeach
         </section>

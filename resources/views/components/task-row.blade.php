@@ -51,7 +51,7 @@
         @endif
         @if ($aiLabel !== null)
             {{-- In narrow rows (the board) only "AI" in the state's colour; the state itself in wider ones. --}}
-            <a href="{{ route('runs.index') }}" wire:navigate class="flex" title="Úloha pre AI{{ $aiLabel ? ': '.$aiLabel : '' }}">
+            <a href="{{ route('tasks.show', $task) }}" wire:navigate class="flex" title="Úloha pre AI{{ $aiLabel ? ': '.$aiLabel : '' }}">
                 <flux:badge size="sm" :color="$aiColor" icon="sparkles">AI<span class="hidden @md:inline">{{ $aiLabel ? ' · '.$aiLabel : '' }}</span></flux:badge>
             </a>
         @endif
