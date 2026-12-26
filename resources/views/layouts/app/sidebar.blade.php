@@ -20,6 +20,9 @@
                 <flux:sidebar.item icon="pencil-square" :href="route('notes.index')" :current="request()->routeIs('notes.*')" wire:navigate>
                     Poznámky
                 </flux:sidebar.item>
+                <flux:sidebar.item icon="book-open" :href="route('docs.index')" :current="request()->routeIs('docs.*')" wire:navigate>
+                    Dokumentácia
+                </flux:sidebar.item>
                 <flux:sidebar.item icon="sparkles" :href="route('runs.index')" :current="request()->routeIs('runs.*')" wire:navigate
                     :badge="app(\App\Runs\RunQueue::class)->attentionCount(auth()->user()) ?: null" badge:color="sky">
                     AI úlohy

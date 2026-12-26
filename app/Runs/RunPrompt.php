@@ -2,6 +2,7 @@
 
 namespace App\Runs;
 
+use App\Models\Document;
 use App\Models\TaskRun;
 
 /**
@@ -11,6 +12,9 @@ use App\Models\TaskRun;
  */
 class RunPrompt
 {
+    /** Documentation is background; past this many characters it is cut so the assignment stays readable. */
+    public const DOCS_LIMIT = 40000;
+
     public static function for(TaskRun $run, string $branch): string
     {
         $task = $run->task;
@@ -28,6 +32,8 @@ class RunPrompt
             '',
             filled($task->notes) ? trim($task->notes) : '(Bez ďalšieho popisu, zadaním je názov úlohy.)',
         ];
+
+        $lines = [...$lines, ...self::documentation($run)];
 
         $previous = $task->runs()->where('id', '<', $run->id)->whereNotNull('finished_at')->oldest('id')->get();
 
@@ -79,5 +85,49 @@ class RunPrompt
         ];
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * The user's documentation marked for the AI: general documents first,
+     * then those of the task's project.
+     *
+     * @return list<string>
+     */
+    private static function documentation(TaskRun $run): array
+    {
+        $documents = Document::query()->forAiOn($run->task)->get();
+
+        if ($documents->isEmpty()) {
+            return [];
+        }
+
+        $lines = ['',
+            '## Dokumentácia a pravidlá od používateľa',
+            '',
+            'Používateľ si k projektu vedie túto dokumentáciu. Ber ju ako podklad a ako jeho trvalé pokyny; zadanie úlohy má prednosť tam, kde sa líšia.',
+        ];
+        $left = self::DOCS_LIMIT;
+
+        foreach ($documents as $document) {
+            $body = trim((string) $document->body);
+
+            if ($left <= 0) {
+                $lines[] = '';
+                $lines[] = "(Dokument „{$document->title}“ sa už nezmestil.)";
+
+                continue;
+            }
+            if (mb_strlen($body) > $left) {
+                $body = mb_substr($body, 0, $left)."\n\n(Dokument je skrátený, zvyšok sa nezmestil.)";
+            }
+            $left -= mb_strlen($body);
+
+            $lines[] = '';
+            $lines[] = '<dokument nazov="'.str_replace('"', "'", $document->title).'">';
+            $lines[] = $body;
+            $lines[] = '</dokument>';
+        }
+
+        return $lines;
     }
 }

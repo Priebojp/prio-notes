@@ -37,6 +37,16 @@ A note marked *Súkromná* is never sent to the AI (passwords, keys).
 
 Needs `ANTHROPIC_API_KEY` in `.env` and a running queue worker.
 
+## Documentation
+
+`/docs` holds lasting pages in Markdown: servers, procedures, commands, rules for the AI. A
+document belongs to a project (it is also listed on the project's page) or is general. It opens
+for reading; code blocks get a copy button, and the list can be searched by title and text.
+
+A document marked "for AI" is added to the assignment Claude Code gets (`App\Runs\RunPrompt`):
+the project's documents with every task of that project, general ones with every task. Together
+they are cut at 40 000 characters. Passwords and keys do not belong here.
+
 ## AI tasks and the runner
 
 A task has an assignee: you or the AI (task editor → "Kto to spraví"). Open AI tasks whose
@@ -157,3 +167,4 @@ All priority changes go through `App\Services\PriorityBoard`:
 7. ✅ Notes written in the app → suggested tasks, marked for me or for the AI
 8. ✅ AI tasks: local runner + Claude Code, results and re-runs on `/ai`
 9. ✅ Meetings from pasted Google Meet text; PWA instead of the phone app; one Laravel app in the repository root
+10. ✅ A page for each task with its runs; project documentation that Claude Code gets with its tasks

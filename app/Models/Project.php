@@ -46,6 +46,12 @@ class Project extends Model
         return $this->hasMany(Task::class);
     }
 
+    /** @return HasMany<Document, $this> */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class);
+    }
+
     public function hasRepo(): bool
     {
         return filled($this->repo_path);

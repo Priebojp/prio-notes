@@ -30,6 +30,19 @@
         @endforelse
     </div>
 
+    <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-3">
+            <flux:heading>Dokumentácia</flux:heading>
+            <flux:spacer />
+            <flux:button size="sm" variant="ghost" icon="plus" wire:click="createDocument">Nový dokument</flux:button>
+        </div>
+        @forelse ($this->documents as $doc)
+            <x-doc-row :doc="$doc" wire:key="doc-{{ $doc->id }}" />
+        @empty
+            <flux:text class="text-sm">Zatiaľ nič. Hodí sa na servery, postupy nasadenia, príkazy a pravidlá pre AI k tomuto projektu.</flux:text>
+        @endforelse
+    </div>
+
     @if ($this->doneTasks->isNotEmpty())
         <div class="flex flex-col gap-2">
             <flux:heading>Hotové</flux:heading>

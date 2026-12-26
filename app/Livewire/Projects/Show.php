@@ -3,6 +3,7 @@
 namespace App\Livewire\Projects;
 
 use App\Livewire\Concerns\InteractsWithTasks;
+use App\Models\Document;
 use App\Models\Project;
 use App\Models\Task;
 use Flux\Flux;
@@ -46,6 +47,20 @@ class Show extends Component
     {
         return $this->project->tasks()->done()->with('project.company', 'latestRun')->withTrackedTime()
             ->latest('completed_at')->limit(20)->get();
+    }
+
+    /** @return Collection<int, Document> */
+    #[Computed]
+    public function documents(): Collection
+    {
+        return $this->project->documents()->orderBy('title')->get();
+    }
+
+    public function createDocument(): void
+    {
+        $document = Document::startFor(Auth::user(), $this->project);
+
+        $this->redirectRoute('docs.show', ['document' => $document, 'edit' => 1], navigate: true);
     }
 
     public function rename(): void
